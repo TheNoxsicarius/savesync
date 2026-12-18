@@ -1,0 +1,56 @@
+name: release
+# Push a tag like v0.1.0 to publish a release with ready-to-extract SD card zips.
+on:
+  push:
+    tags: ["v*"]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./run_all_tests.sh
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: dkp-pacman -Sy --noconfirm switch-dev
+      - run: make -C platform_switch1
+      - run: make -C platform_switch1/sysmodule stage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: console-builds
+          path: |
+            platform_switch1/savesync.nro
+            platform_switch1/sysmodule/dist
+
+  package:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: console-builds
+          path: artifacts
+      - name: Assemble the zips
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p out/app/switch/savesync out/module hubpkg
+          cp artifacts/savesync.nro out/app/switch/savesync/savesync.nro
+          cp -r artifacts/dist/atmosphere out/module/atmosphere
+          cp -r hub hubpkg/savesync-hub && rm -rf hubpkg/savesync-hub/__pycache__ hubpkg/savesync-hub/test_hub.py
+          (cd out/app && zip -r "../../SaveSync-Switch1-app-${TAG}.zip" .)
+          (cd out/module && zip -r "../../SaveSync-Switch1-background-module-${TAG}.zip" .)
+          (cd hubpkg && zip -r "../SaveSync-hub-${TAG}.zip" .)
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            SaveSync-Switch1-app-*.zip
+            SaveSync-Switch1-background-module-*.zip
+            SaveSync-hub-*.zip

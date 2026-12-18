@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0 (first public version)
+- Hub with real, editable save files, version history, hand-edit detection, Docker support.
+- Sync engine with conflict detection, hash-verified downloads, backups, crash-safe writes.
+- Switch 1 interactive app with home / settings / games / profiles menus and the Nintendo on-screen keyboard.
+- Switch 1 background module (Atmosphere sysmodule): syncs after a game closes and checks the hub periodically.
+- Switch 2 / kaiHEN build of the interactive app.
+- **Verified on hardware:** an earlier, menu-less version of the Switch 1 app synced real saves. Everything else is PC-tested only.

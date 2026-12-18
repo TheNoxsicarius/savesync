@@ -1,0 +1,26 @@
+# build output
+build/
+*.o
+*.d
+*.elf
+*.nro
+*.nso
+*.nacp
+*.npdm
+*.nsp
+*.map
+dist/
+exefs/
+
+# hub data and local secrets (never commit these)
+hub-data/
+hub/data/
+.env
+
+# python / editors / OS
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

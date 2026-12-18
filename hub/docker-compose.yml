@@ -1,0 +1,13 @@
+# docker compose up -d      (from this folder; see .env.example first)
+services:
+  savesync-hub:
+    build: .
+    ports:
+      - "8484:8484"
+    environment:
+      SAVESYNC_TOKEN: ${SAVESYNC_TOKEN:?copy .env.example to .env and set SAVESYNC_TOKEN}
+    # your own user, so the files under data/saves are editable by you (not root-owned)
+    user: "${UID:-1000}:${GID:-1000}"
+    volumes:
+      - ./data:/data    # run `mkdir -p data` once first, or Docker creates it owned by root
+    restart: unless-stopped

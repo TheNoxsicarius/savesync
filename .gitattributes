@@ -1,0 +1,8 @@
+# keep line endings sane for everyone (shell scripts and Makefiles must stay LF, even on Windows)
+* text=auto
+*.sh text eol=lf
+Makefile text eol=lf
+*.nro binary
+*.nsp binary
+*.gz binary
+*.zip binary
