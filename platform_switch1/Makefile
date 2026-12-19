@@ -18,7 +18,7 @@ SOURCES     := source shared ui ../core/src
 INCLUDES    := source shared ui ../core/include
 
 APP_TITLE   := SaveSync
-APP_AUTHOR  := savesync
+APP_AUTHOR  := Noxsicarius
 APP_VERSION := 0.1.0
 
 ARCH     := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE

@@ -149,6 +149,12 @@ static void title_name(uint64_t tid, char *out, size_t n) { snprintf(out, n, "%0
 #else
 static NsApplicationControlData *g_ctl; /* ~147 KB: heap, allocated once */
 
+/* The NACP's first 16 entries are the title in each language: 0x300 bytes apiece, the name in the
+ * first 0x200 (the rest is the publisher). Read it by layout rather than by member name: libnx and
+ * libounce don't agree on what the struct's members are called. */
+#define NACP_LANGS 16
+#define NACP_LANG_SIZE 0x300
+
 static void title_name(uint64_t tid, char *out, size_t n) {
     u64 got = 0;
     int i;
@@ -156,11 +162,12 @@ static void title_name(uint64_t tid, char *out, size_t n) {
     if (!g_ctl) return;
     if (R_FAILED(nsGetApplicationControlData(NsApplicationControlSource_Storage, tid, g_ctl,
                                              sizeof *g_ctl, &got)) ||
-        got < sizeof(NacpStruct))
+        got < (u64)NACP_LANGS * NACP_LANG_SIZE)
         return;
-    for (i = 0; i < 16; i++) {
-        if (g_ctl->nacp.lang[i].name[0]) {
-            snprintf(out, n, "%.60s", g_ctl->nacp.lang[i].name);
+    for (i = 0; i < NACP_LANGS; i++) {
+        const char *name = (const char *)&g_ctl->nacp + (size_t)i * NACP_LANG_SIZE;
+        if (name[0]) { /* use the first language the game filled in */
+            snprintf(out, n, "%.60s", name);
             return;
         }
     }

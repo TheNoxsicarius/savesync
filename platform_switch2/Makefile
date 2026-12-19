@@ -25,7 +25,7 @@ SOURCES     := ../platform_switch1/source ../platform_switch1/shared ../platform
 INCLUDES    := ../platform_switch1/source ../platform_switch1/shared ../platform_switch1/ui ../core/include
 
 APP_TITLE   := SaveSync
-APP_AUTHOR  := savesync
+APP_AUTHOR  := Noxsicarius
 APP_VERSION := 0.1.0
 
 # Fallback if switch2_cpu.mk did not set ARCH. Plain armv8-a code runs on Switch 2's cores.
