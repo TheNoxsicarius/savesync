@@ -2,6 +2,9 @@
 
 Syncs the saves of the [Eden](https://eden-emu.dev) emulator with your hub, alongside your consoles.
 
+**Status:** syncing has been tested by hand with Eden on a Linux PC and a Switch. The automated tests
+(`make -C platform_linux test`) use a simulated Eden folder. Still keep your own backups.
+
 ```bash
 make -C platform_linux install                 # -> ~/.local/bin/savesync-eden
 mkdir -p ~/.config/savesync

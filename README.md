@@ -40,7 +40,7 @@ you decide which one wins.
 | Switch 1 background module (`platform_switch1/sysmodule/`) | Decision logic is unit-tested (57 checks). **Never run on a console.** The permissions file and several libnx calls are unverified. |
 | Switch 2 app (`platform_switch2/`) | Same source as the Switch 1 app, built against libounce. **Never built or run.** |
 | Switch 2 background plugin | **Not written.** It needs kaiHEN's plugin API documentation, which I couldn't read (see [Roadmap](#roadmap)). |
-| Eden on Linux (`platform_linux/`) | Tested against a real hub with a simulated Eden folder. **Not yet tried with Eden itself.** |
+| Eden on Linux (`platform_linux/`) | Automated tests with a real hub and a simulated Eden folder. **Tested by hand with Eden on a Linux PC, syncing with a Switch.** |
 
 If you try it on hardware, please open a *Hardware report* issue, whether it works or not.
 
