@@ -1,0 +1,11 @@
+# cp to ~/.config/systemd/user/ ; systemctl --user enable --now savesync-eden
+[Unit]
+Description=SaveSync for Eden
+
+[Service]
+ExecStart=%h/.local/bin/savesync-eden watch
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target
