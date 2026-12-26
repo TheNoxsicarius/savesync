@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- New: `platform_linux/`, syncing the Eden emulator's saves on Linux (`savesync-eden`). Tested by hand with Eden, syncing with a Switch.
+
 ## 0.1.0 (first public version)
 - Hub with real, editable save files, version history, hand-edit detection, Docker support.
 - Sync engine with conflict detection, hash-verified downloads, backups, crash-safe writes.
