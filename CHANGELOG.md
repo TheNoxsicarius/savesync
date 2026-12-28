@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New: `savesync-steam`, syncing Nine Sols (Steam, Proton) with its Switch save. Not yet tried with the real game.
 - New: `platform_linux/`, syncing the Eden emulator's saves on Linux (`savesync-eden`). Tested by hand with Eden, syncing with a Switch.
 
 ## 0.1.0 (first public version)

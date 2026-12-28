@@ -75,7 +75,7 @@ syncing it: a running game keeps its save locked.
 | [`core/`](core/README.md) | The sync engine, portable C: manifests, conflict decisions, HTTP client, and the tests |
 | [`platform_switch1/`](platform_switch1/README.md) | Switch 1: the interactive app, shared logic, menus (`ui/`), background module (`sysmodule/`) |
 | [`platform_switch2/`](platform_switch2/README.md) | Switch 2 / kaiHEN build of the same app |
-| [`platform_linux/`](platform_linux/README.md) | Sync client for the Eden emulator on Linux |
+| [`platform_linux/`](platform_linux/README.md) | Sync client for the Eden emulator on Linux, and for Nine Sols on Steam |
 | `tools/` | `publish.sh`, `preview_ui.sh` (see every menu screen without a console), Makefile wiring check |
 
 ## Building

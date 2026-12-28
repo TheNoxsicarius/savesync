@@ -1,0 +1,11 @@
+# cp to ~/.config/systemd/user/ ; systemctl --user enable --now savesync-steam
+[Unit]
+Description=SaveSync for Steam games
+
+[Service]
+ExecStart=%h/.local/bin/savesync-steam watch
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

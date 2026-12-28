@@ -32,3 +32,21 @@ To run `watch` at login, see `savesync-eden.service`. Stop it before running `sy
 - `.yuzu_save_size` is Eden's own file: it is never uploaded and is kept in place.
 - Only account saves are synced, as on the consoles (not device, cache or system saves).
 - The connection is plain HTTP, like the rest of SaveSync.
+
+## Steam games (`savesync-steam`)
+
+Syncs selected Proton games with their Switch version's save. Currently: **Nine Sols**
+(`saveslotN/flags.sav`). Automated tests only, not yet tried with the real game.
+
+```bash
+make -C platform_linux install
+cp platform_linux/steam.example.ini ~/.config/savesync/steam.ini   # set host, token, profile
+savesync-steam list    # check the key and the save folder
+savesync-steam sync    # or: watch (see savesync-steam.service)
+```
+
+- Sync the game from the Switch first; the PC never creates the hub entry.
+- Only the listed files are touched. Other files in the Switch save (`PlayerPrefs`) are preserved on the hub.
+- Back up the game's save folder before the first sync. If Steam Cloud reports a conflict at the next
+  launch, choose the local files.
+- To add a game, compare its real files on both platforms, then add an entry to `GAMES` in `steam.c`.
