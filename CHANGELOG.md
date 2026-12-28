@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `savesync-steam`: games are now defined in `steam-games.ini`, with file patterns.
 - New: `savesync-steam`, syncing Nine Sols (Steam, Proton) with its Switch save. Not yet tried with the real game.
 - New: `platform_linux/`, syncing the Eden emulator's saves on Linux (`savesync-eden`). Tested by hand with Eden, syncing with a Switch.
 

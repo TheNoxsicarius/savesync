@@ -49,4 +49,18 @@ savesync-steam sync    # or: watch (see savesync-steam.service)
 - Only the listed files are touched. Other files in the Switch save (`PlayerPrefs`) are preserved on the hub.
 - Back up the game's save folder before the first sync. If Steam Cloud reports a conflict at the next
   launch, choose the local files.
-- To add a game, compare its real files on both platforms, then add an entry to `GAMES` in `steam.c`.
+
+### Adding games
+Copy `platform_linux/steam-games.ini` to `~/.config/savesync/` and add a section. The file replaces
+the built-in list (Nine Sols), so keep that section.
+
+1. Fill in `appid`, `switch` (title ID), `path`, `file` and `process`.
+2. Sync the game from the Switch, then run `savesync-steam list`. It shows which files on each side
+   sync, and which Switch files are only kept on the hub.
+3. Check that the save files have the same names and format on both sides. Matching names alone don't
+   prove that the format is the same.
+4. Back up both saves, then `savesync-steam sync`. Restart `watch` after editing the file.
+
+Not supported: names that differ between Steam and Switch, format conversion, native Linux versions,
+and saves kept outside the Proton user folder (for example Steam `userdata`).
+

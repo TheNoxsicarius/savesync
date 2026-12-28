@@ -1,7 +1,7 @@
 /* savesync-steam: sync selected Steam (Proton) games with the same hub key their Switch
  * version uses.   savesync-steam [-c config] list | sync | watch
  *
- * Only the files a game's entry names are touched on this PC. Anything else the Switch
+ * Games are listed in steam-games.ini. Only the files a game's entry names are touched on this PC. Anything else the Switch
  * keeps in that save (Nine Sols: PlayerPrefs) is hidden from the engine and handed back
  * to the hub unchanged on every upload.
  */
@@ -22,28 +22,57 @@
 #define PATH_LEN 1024
 #define FULL_LEN (PATH_LEN + 320)
 
-/* A save is <folder><digits>/<file>, identical in format on Steam and Switch.
- * Add a game only after comparing the real files on both. */
-typedef struct { const char *name, *appid; uint64_t tid; const char *dir, *folder, *file, *exe; } game;
-static const game GAMES[] = {
-    { "Nine Sols", "1809540", 0x0100D810170D0000ULL,
-      "pfx/drive_c/users/steamuser/AppData/LocalLow/RedCandleGames/NineSols",
-      "saveslot", "flags.sav", "NineSols.exe" },
-};
-#define NGAMES (sizeof GAMES / sizeof *GAMES)
+#define MAX_GAMES 64
+#define MAX_FILES 8
+#define PROTON_HOME "pfx/drive_c/users/steamuser"
+
+/* one [section] of the games file */
+typedef struct {
+    char name[96], appid[16], dir[PATH_LEN / 2], process[64];
+    char file[MAX_FILES][160]; /* patterns: '#' = digits, '*' = any run without '/' */
+    int nfiles, depth;         /* depth = most '/' in any pattern */
+    uint64_t tid;
+} game;
+static game g_games[MAX_GAMES];
+static size_t g_ngames;
+
+/* used when there is no games file, so an existing setup keeps working */
+static const char DEFAULT_GAMES[] =
+    "[Nine Sols]\n"
+    "appid = 1809540\n"
+    "switch = 0100D810170D0000\n"
+    "path = AppData/LocalLow/RedCandleGames/NineSols\n"
+    "file = saveslot#/flags.sav\n"
+    "process = NineSols.exe\n";
 
 static prefs_t g_cfg;
 static ss_http_cfg g_http;
 static char g_profile[48], g_steam[PATH_LEN], g_state[PATH_LEN / 2];
 
 /* ---- hub view limited to the files we sync ----------------------------- */
-typedef struct { ss_transport in; const game *g; ss_manifest kept; uint32_t hub_ver; } filter;
+typedef struct { ss_transport in; const game *g; ss_manifest kept; int no_match; } filter;
+
+static int match(const char *pat, const char *s) {
+    if (!*pat) return !*s;
+    if (*pat == '#') {
+        while (isdigit((unsigned char)*s))
+            if (match(pat + 1, ++s)) return 1;
+        return 0;
+    }
+    if (*pat == '*') {
+        for (;; s++) {
+            if (match(pat + 1, s)) return 1;
+            if (!*s || *s == '/') return 0;
+        }
+    }
+    return *pat == *s && match(pat + 1, s + 1);
+}
 
 static int synced_path(const game *g, const char *p) {
-    size_t n = strlen(g->folder);
-    if (strncmp(p, g->folder, n) || !isdigit((unsigned char)p[n])) return 0;
-    while (isdigit((unsigned char)p[n])) n++;
-    return p[n] == '/' && !strcmp(p + n + 1, g->file);
+    int i;
+    for (i = 0; i < g->nfiles; i++)
+        if (match(g->file[i], p)) return 1;
+    return 0;
 }
 
 static int f_get_manifest(void *u, const char *key, ss_manifest *out) {
@@ -58,9 +87,11 @@ static int f_get_manifest(void *u, const char *key, ss_manifest *out) {
     for (i = 0; i < all.n && rc == SS_OK; i++)
         rc = ss_manifest_add(synced_path(f->g, all.e[i].path) ? out : &f->kept,
                              all.e[i].path, all.e[i].size, all.e[i].hash);
-    out->version = f->hub_ver = all.version;
+    out->version = all.version;
     out->updated = all.updated;
     memcpy(out->device, all.device, sizeof out->device);
+    /* wrong patterns for this game: stop rather than add files the Switch doesn't know */
+    if (rc == SS_OK && all.n && !out->n) { f->no_match = 1; rc = SS_ERR_ARG; }
 done:
     ss_manifest_free(&all);
     return rc;
@@ -91,10 +122,10 @@ static int f_get(void *u, const char *h, const char *dst) {
 }
 
 /* ---- the PC side ------------------------------------------------------- */
-/* does <lib>/steamapps/compatdata/<appid>/<dir> exist? */
+/* does <lib>/steamapps/compatdata/<appid>/.../<path> exist? */
 static int try_library(const char *lib, const game *g, char *out) {
     struct stat st;
-    int n = snprintf(out, PATH_LEN, "%s/steamapps/compatdata/%s/%s", lib, g->appid, g->dir);
+    int n = snprintf(out, PATH_LEN, "%s/steamapps/compatdata/%s/" PROTON_HOME "/%s", lib, g->appid, g->dir);
     return n < PATH_LEN && stat(out, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
@@ -134,7 +165,7 @@ static int game_running(const game *g) {
         if (!(f = fopen(p, "r"))) continue;
         if (fgets(comm, sizeof comm, f)) {
             comm[strcspn(comm, "\n")] = 0;
-            found = !strncmp(comm, g->exe, 15); /* the kernel keeps 15 chars */
+            found = !strncmp(comm, g->process, 15); /* the kernel keeps 15 chars */
         }
         fclose(f);
     }
@@ -143,23 +174,32 @@ static int game_running(const game *g) {
 }
 
 /* copy this game's save files from one folder tree to another (only those) */
-static int copy_saves(const game *g, const char *from, const char *to) {
-    DIR *d = opendir(from);
+static int copy_saves(const game *g, const char *from, const char *to, const char *rel, int depth) {
+    char path[FULL_LEN];
+    DIR *d;
     struct dirent *de;
     int rc = SS_OK;
-    if (!d) return SS_ERR_IO;
+    snprintf(path, sizeof path, "%s%s%s", from, *rel ? "/" : "", rel);
+    if (!(d = opendir(path))) return SS_ERR_IO;
     while (rc == SS_OK && (de = readdir(d))) {
-        char rel[300], src[FULL_LEN], dst[FULL_LEN], dir[FULL_LEN], *data = NULL;
+        char sub[400], src[FULL_LEN], dst[FULL_LEN], *data = NULL, *slash;
+        struct stat st;
         size_t len = 0;
-        snprintf(rel, sizeof rel, "%s/%s", de->d_name, g->file);
-        if (!synced_path(g, rel)) continue;
-        snprintf(src, sizeof src, "%s/%s", from, rel);
-        if (!ss_file_exists(src)) continue;
-        snprintf(dir, sizeof dir, "%s/%s", to, de->d_name);
-        snprintf(dst, sizeof dst, "%s/%s", to, rel);
-        if ((rc = ss_mkdirs(dir)) == SS_OK && (rc = ss_read_file(src, &data, &len)) == SS_OK)
-            rc = ss_write_file_atomic(dst, data, len);
-        free(data);
+        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
+        if (snprintf(sub, sizeof sub, "%s%s%s", rel, *rel ? "/" : "", de->d_name) >= (int)sizeof sub ||
+            snprintf(src, sizeof src, "%s/%s", from, sub) >= (int)sizeof src ||
+            snprintf(dst, sizeof dst, "%s/%s", to, sub) >= (int)sizeof dst) continue;
+        if (stat(src, &st)) continue;
+        if (S_ISDIR(st.st_mode)) {
+            if (depth < g->depth) rc = copy_saves(g, from, to, sub, depth + 1);
+        } else if (synced_path(g, sub) && (slash = strrchr(dst, '/'))) {
+            *slash = 0;
+            rc = ss_mkdirs(dst);
+            *slash = '/';
+            if (rc == SS_OK && (rc = ss_read_file(src, &data, &len)) == SS_OK)
+                rc = ss_write_file_atomic(dst, data, len);
+            free(data);
+        }
     }
     closedir(d);
     return rc;
@@ -167,7 +207,7 @@ static int copy_saves(const game *g, const char *from, const char *to) {
 
 static int snapshot(const game *g, const char *live, const char *dir, ss_manifest *m) {
     ss_rmtree(dir);
-    if (ss_mkdirs(dir) != SS_OK || copy_saves(g, live, dir) != SS_OK) return SS_ERR_IO;
+    if (ss_mkdirs(dir) != SS_OK || copy_saves(g, live, dir, "", 0) != SS_OK) return SS_ERR_IO;
     return ss_scan_dir(dir, m);
 }
 
@@ -186,8 +226,8 @@ static int write_back(void *user, const char *work) {
     ss_manifest_free(&now);
     ss_rmtree(check);
     if (!same) { printf("  the save changed during the sync: not overwriting it\n"); return SS_ERR_IO; }
-    if (copy_saves(c->g, work, c->live) != SS_OK) return SS_ERR_IO;
-    for (i = 0; i < c->before.n; i++) { /* slots deleted elsewhere */
+    if (copy_saves(c->g, work, c->live, "", 0) != SS_OK) return SS_ERR_IO;
+    for (i = 0; i < c->before.n; i++) { /* files deleted elsewhere */
         snprintf(p, sizeof p, "%s/%s", work, c->before.e[i].path);
         if (ss_file_exists(p)) continue;
         snprintf(p, sizeof p, "%s/%s", c->live, c->before.e[i].path);
@@ -212,6 +252,28 @@ static ss_action on_conflict(void *user, const char *key, ss_manifest *local, ss
 }
 
 /* ---- one game ---------------------------------------------------------- */
+/* The last synced state describes one set of patterns. If they change, forget it, so the
+ * two sides are compared afresh (and you are asked) instead of one looking "deleted". */
+static int check_patterns(const game *g, const char *state) {
+    char p[FULL_LEN], now[MAX_FILES * 161 + 1], *old = NULL;
+    size_t len = 0, n = 0;
+    int i, rc = SS_OK;
+    for (i = 0; i < g->nfiles; i++) n += (size_t)snprintf(now + n, sizeof now - n, "%s\n", g->file[i]);
+    snprintf(p, sizeof p, "%s/patterns", state);
+    if (ss_file_exists(p)) {
+        if (ss_read_file(p, &old, &len) != SS_OK) return SS_ERR_IO;
+        if (strcmp(old, now)) {
+            char s[FULL_LEN];
+            snprintf(s, sizeof s, "%s/state.txt", state);
+            if (unlink(s) && ss_file_exists(s)) rc = SS_ERR_IO;
+            else printf("%s: file patterns changed, comparing both sides again\n", g->name);
+        }
+        free(old);
+    }
+    if (rc == SS_OK && (rc = ss_mkdirs(state)) == SS_OK) rc = ss_write_file_atomic(p, now, n);
+    return rc;
+}
+
 static void make_key(const game *g, char *key, size_t n) { snprintf(key, n, "%016" PRIX64 "_%s", g->tid, g_profile); }
 
 static int sync_game(const game *g, int interactive) {
@@ -243,6 +305,7 @@ static int sync_game(const game *g, int interactive) {
 
     snprintf(work, sizeof work, "%s/work/%s", g_state, key);
     snprintf(state, sizeof state, "%s/state/%s", g_state, key);
+    if (check_patterns(g, state) != SS_OK) return SS_ERR_IO;
     memset(&c, 0, sizeof c);
     c.g = g;
     c.live = live;
@@ -280,7 +343,8 @@ static int sync_game(const game *g, int interactive) {
     ss_manifest_free(&c.before);
     ss_rmtree(work);
 
-    if (rc == SS_ERR_SKIPPED) printf("%s: conflict left unresolved (run \"savesync-steam sync\")\n", g->name);
+    if (f.no_match) printf("%s: none of the \"file\" patterns match the Switch save. Check them with \"savesync-steam list\".\n", g->name);
+    else if (rc == SS_ERR_SKIPPED) printf("%s: conflict left unresolved (run \"savesync-steam sync\")\n", g->name);
     else if (rc == SS_ERR_EMPTY) printf("%s: no save files on this PC, not uploading that. To get the hub's copy,\n"
                                         "  delete %s/state.txt and sync again.\n", g->name, state);
     else if (rc != SS_OK) printf("%s: FAILED: %s\n", g->name, ss_strerror(rc));
@@ -288,6 +352,128 @@ static int sync_game(const game *g, int interactive) {
         printf("%s: v%u, %zu up, %zu down%s\n", g->name, (unsigned)r.version, r.files_up, r.files_down,
                r.backed_up ? ", old save backed up" : "");
     return rc;
+}
+
+/* ---- the games file ---------------------------------------------------- */
+static char *trim(char *s) {
+    char *e;
+    while (isspace((unsigned char)*s)) s++;
+    for (e = s + strlen(s); e > s && isspace((unsigned char)e[-1]);) *--e = 0;
+    return s;
+}
+
+static int put(char *dst, size_t n, const char *v) {
+    return !*v || snprintf(dst, n, "%s", v) >= (int)n;
+}
+
+static int game_key(game *g, const char *k, const char *v) {
+    if (!strcmp(k, "appid")) return strspn(v, "0123456789") != strlen(v) || put(g->appid, sizeof g->appid, v);
+    if (!strcmp(k, "switch")) {
+        if (strlen(v) != 16 || strspn(v, "0123456789abcdefABCDEF") != 16) return 1;
+        g->tid = strtoull(v, NULL, 16);
+        return 0;
+    }
+    if (!strcmp(k, "path")) return !ss_valid_path(v) || put(g->dir, sizeof g->dir, v);
+    if (!strcmp(k, "process")) return put(g->process, sizeof g->process, v);
+    if (!strcmp(k, "file")) {
+        const char *p;
+        int depth = 0;
+        if (g->nfiles == MAX_FILES || !ss_valid_path(v) || put(g->file[g->nfiles], sizeof g->file[0], v)) return 1;
+        for (p = v; *p; p++) depth += *p == '/';
+        if (depth > g->depth) g->depth = depth;
+        g->nfiles++;
+        return 0;
+    }
+    return 1; /* unknown key */
+}
+
+static int parse_games(char *text, const char *from) {
+    char *line = text, *next;
+    int nr = 0;
+    size_t i, j;
+    game *g = NULL;
+    for (; line; line = next) {
+        char *s, *eq;
+        nr++;
+        if ((next = strchr(line, '\n'))) *next++ = 0;
+        s = trim(line);
+        if (!*s || *s == '#' || *s == ';') continue;
+        if (*s == '[') {
+            size_t l = strlen(s);
+            if (l < 3 || s[l - 1] != ']' || g_ngames == MAX_GAMES) goto bad;
+            s[l - 1] = 0;
+            g = &g_games[g_ngames++];
+            if (put(g->name, sizeof g->name, s + 1)) goto bad;
+            continue;
+        }
+        if (!g || !(eq = strchr(s, '='))) goto bad;
+        *eq = 0;
+        if (game_key(g, trim(s), trim(eq + 1))) goto bad;
+    }
+    for (i = 0; i < g_ngames; i++) {
+        g = &g_games[i];
+        if (!g->appid[0] || !g->tid || !g->dir[0] || !g->process[0] || !g->nfiles) {
+            fprintf(stderr, "%s: [%s] needs appid, switch, path, file and process\n", from, g->name);
+            return -1;
+        }
+        for (j = 0; j < i; j++)
+            if (g_games[j].tid == g->tid) {
+                fprintf(stderr, "%s: two games use the same switch ID\n", from);
+                return -1;
+            }
+    }
+    if (!g_ngames) fprintf(stderr, "%s: no games listed\n", from);
+    return g_ngames ? 0 : -1;
+bad:
+    fprintf(stderr, "%s: line %d is not valid\n", from, nr);
+    return -1;
+}
+
+/* steam-games.ini beside the main config, else the built-in list */
+static int load_games(const char *config) {
+    char path[FULL_LEN], *text = NULL;
+    const char *slash = strrchr(config, '/');
+    size_t len = 0;
+    int rc;
+    snprintf(path, sizeof path, "%.*ssteam-games.ini", slash ? (int)(slash - config + 1) : 0, config);
+    if (ss_file_exists(path)) {
+        if (ss_read_file(path, &text, &len) != SS_OK) { fprintf(stderr, "Cannot read %s\n", path); return -1; }
+    } else {
+        if (!(text = malloc(sizeof DEFAULT_GAMES))) return -1;
+        memcpy(text, DEFAULT_GAMES, sizeof DEFAULT_GAMES);
+    }
+    rc = parse_games(text, path);
+    free(text);
+    return rc;
+}
+
+/* what is on each side, to check a new entry before syncing it */
+static void list_game(const game *g) {
+    char key[80], dir[PATH_LEN], tmp[] = "/tmp/savesync-XXXXXX";
+    ss_transport t = ss_http_transport(&g_http);
+    ss_manifest m;
+    size_t i;
+    int rc;
+    make_key(g, key, sizeof key);
+    printf("%s  [%s]%s\n", g->name, key, prefs_game_enabled(&g_cfg, g->tid) ? "" : " (excluded)");
+    if (!find_save_dir(g, dir)) printf("  PC: save folder not found\n");
+    else {
+        printf("  PC: %s\n", dir);
+        ss_manifest_init(&m);
+        if (mkdtemp(tmp) && snapshot(g, dir, tmp, &m) == SS_OK) {
+            for (i = 0; i < m.n; i++) printf("    syncs  %s\n", m.e[i].path);
+            if (!m.n) printf("    no file matches\n");
+        }
+        ss_manifest_free(&m);
+        ss_rmtree(tmp);
+    }
+    ss_manifest_init(&m);
+    if ((rc = t.get_manifest(t.user, key, &m)) != SS_OK) printf("  Hub: %s\n", ss_strerror(rc));
+    else {
+        printf("  Hub: %s\n", m.n ? "" : "nothing yet (sync from the Switch first)");
+        for (i = 0; i < m.n; i++) printf("    %s  %s\n", synced_path(g, m.e[i].path) ? "syncs" : "keeps", m.e[i].path);
+    }
+    ss_manifest_free(&m);
 }
 
 /* ---- commands ---------------------------------------------------------- */
@@ -327,27 +513,27 @@ static int load_config(const char *path) {
 static int pass(int interactive) {
     size_t i;
     int bad = 0;
-    for (i = 0; i < NGAMES; i++) bad += sync_game(&GAMES[i], interactive) != SS_OK;
+    for (i = 0; i < g_ngames; i++) bad += sync_game(&g_games[i], interactive) != SS_OK;
     fflush(stdout);
     return bad;
 }
 
 static void watch(void) {
-    int was[NGAMES] = { 0 };
+    int was[MAX_GAMES] = { 0 };
     time_t last;
     size_t i;
     pass(0);
     last = time(NULL);
     for (;;) {
         sleep(2);
-        for (i = 0; i < NGAMES; i++) {
-            int now = game_running(&GAMES[i]);
-            if (was[i] && !now) { sleep((unsigned)g_cfg.exit_delay_s); sync_game(&GAMES[i], 0); }
+        for (i = 0; i < g_ngames; i++) {
+            int now = game_running(&g_games[i]);
+            if (was[i] && !now) { sleep((unsigned)g_cfg.exit_delay_s); sync_game(&g_games[i], 0); }
             was[i] = now;
         }
         if (g_cfg.interval_min && time(NULL) - last >= g_cfg.interval_min * 60) {
-            for (i = 0; i < NGAMES; i++)
-                if (!was[i]) sync_game(&GAMES[i], 0);
+            for (i = 0; i < g_ngames; i++)
+                if (!was[i]) sync_game(&g_games[i], 0);
             last = time(NULL);
         }
         fflush(stdout);
@@ -357,7 +543,7 @@ static void watch(void) {
 int main(int argc, char **argv) {
     const char *home = getenv("HOME"), *xdg = getenv("XDG_DATA_HOME"), *xc = getenv("XDG_CONFIG_HOME");
     const char *cmd;
-    char config[PATH_LEN], lock[PATH_LEN], key[80], dir[PATH_LEN];
+    char config[PATH_LEN], lock[PATH_LEN];
     FILE *lf;
     size_t i;
     int a = 1, n;
@@ -371,14 +557,9 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: savesync-steam [-c config] sync | watch | list\n");
         return 2;
     }
-    if (load_config(config)) return 1;
+    if (load_config(config) || load_games(config)) return 1;
     if (!strcmp(cmd, "list")) {
-        for (i = 0; i < NGAMES; i++) {
-            make_key(&GAMES[i], key, sizeof key);
-            printf("%s  [%s]%s\n  %s\n", GAMES[i].name, key,
-                   prefs_game_enabled(&g_cfg, GAMES[i].tid) ? "" : " (excluded)",
-                   find_save_dir(&GAMES[i], dir) ? dir : "save folder not found");
-        }
+        for (i = 0; i < g_ngames; i++) list_game(&g_games[i]);
         return 0;
     }
     n = xdg && xdg[0] ? snprintf(g_state, sizeof g_state, "%s/savesync/steam", xdg)
