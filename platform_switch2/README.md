@@ -4,6 +4,9 @@ The interactive SaveSync app for a Switch 2 running kaiHEN. It is the **same sou
 (`../platform_switch1/source/main.c` + `../platform_switch1/shared/app.c` + `../core`), built against
 libounce (libnx for Switch 2) instead of libnx. It talks to the **same hub** and uses the **same config format**.
 
+**Status:** built and used for manual sync on a Switch 2. A Hades II save moved successfully between it,
+a Switch 1 and Steam. Other games are untested.
+
 ## Switch 1 and Switch 2 saves
 The app syncs every per-profile save archive on the console, whatever generation the game is. So:
 - **Switch 1 games** (played on a Switch 1, or on a Switch 2 in backward-compatible mode) use their usual title ID.
@@ -38,7 +41,10 @@ buttons labelled (A) (B) (X) (Y) (L) (R) (+) as described in `../platform_switch
 available under kaiHEN, the menu says so and you can edit `/config/savesync/config.ini` on the SD card instead (everything
 else in the menus still works; the keyboard is only needed to type text).
 
-## Status: not yet built or run
+## Earlier first-run notes
+*The app has since been built and run (see Status above). These notes predate that; items not exercised by
+manual sync may still be unverified.*
+
 Written from kaiHEN's and libounce's public documentation, without a Switch 2 or the Switch 2 devkit. The Makefile wiring
 is checked (`tools/check_makefiles.sh`) and the app logic is tested on a PC, but nothing has touched the real libounce.
 Things to watch when you first try it, roughly most to least likely:

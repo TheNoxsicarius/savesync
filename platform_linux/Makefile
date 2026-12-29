@@ -1,20 +1,29 @@
 CC     ?= gcc
 CFLAGS ?= -std=c99 -O2 -Wall -Wextra -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=700
 INC     = -I../core/include -I../platform_switch1/shared
-SRC     = main.c eden.c ../platform_switch1/shared/prefs.c $(wildcard ../core/src/*.c)
+SHARED  = ../platform_switch1/shared/prefs.c $(wildcard ../core/src/*.c)
+BINS    = build/savesync-eden build/savesync-steam
 PREFIX ?= $(HOME)/.local
 
-build/savesync-eden: $(SRC) eden.h
+all: $(BINS)
+
+build/savesync-eden: main.c eden.c eden.h $(SHARED)
 	@mkdir -p build
-	$(CC) $(CFLAGS) $(INC) $(SRC) -o $@
+	$(CC) $(CFLAGS) $(INC) main.c eden.c $(SHARED) -o $@
 
-test: build/savesync-eden
+build/savesync-steam: steam.c $(SHARED)
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(INC) steam.c $(SHARED) -o $@
+
+test: $(BINS)
 	bash test/e2e.sh
+	bash test/steam.sh
 
-install: build/savesync-eden
+install: $(BINS)
 	install -Dm755 build/savesync-eden $(DESTDIR)$(PREFIX)/bin/savesync-eden
+	install -Dm755 build/savesync-steam $(DESTDIR)$(PREFIX)/bin/savesync-steam
 
 clean:
 	rm -rf build
 
-.PHONY: test install clean
+.PHONY: all test install clean

@@ -52,7 +52,9 @@ eden sync || fail "hub policy"
 [ "$(cat "$SAVE/a.dat")" = switch-side ] || fail "hub won"
 
 # nothing happens while Eden runs
-cp "$(command -v sleep)" "$T/ss-fake-eden"; "$T/ss-fake-eden" 30 & FAKE=$!
+# a real program with that process name: a renamed copy of sleep fails where coreutils is one multi-call binary
+printf '#include <unistd.h>\nint main(void) { sleep(30); return 0; }\n' | ${CC:-cc} -x c - -o "$T/ss-fake-eden"
+"$T/ss-fake-eden" & FAKE=$!
 sleep 0.3
 eden sync && fail "must refuse while Eden runs"
 kill $FAKE
@@ -85,7 +87,7 @@ echo at-start >"$NEW/a.dat"; echo 'exit_delay=1' >>"$HOME/.config/savesync/eden.
 "$BIN" watch >"$T/out" 2>&1 & W=$!
 sleep 1; switch || fail "pull after watch start"
 [ "$(cat "$T/sw/a.dat")" = at-start ] || fail "watch synced at start"
-"$T/ss-fake-eden" 30 & FAKE=$!
+"$T/ss-fake-eden" & FAKE=$!
 sleep 3; echo after-play >"$NEW/a.dat"; kill $FAKE; sleep 5
 kill $W; wait $W 2>/dev/null || true
 switch || fail "pull after play"

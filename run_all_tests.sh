@@ -18,7 +18,7 @@ run "settings menus (scripted buttons)" bash -c 'gcc -std=gnu99 -Wall -Wextra -W
 run "settings menus under ASan + UBSan" bash -c 'gcc -std=gnu99 -g -O1 -fsanitize=address,undefined -Iplatform_switch1/ui -Iplatform_switch1/shared -Icore/include platform_switch1/shared/prefs.c platform_switch1/ui/settings_ui.c platform_switch1/test/test_settings_ui.c core/src/*.c -o /tmp/ss_sui_asan && /tmp/ss_sui_asan'
 run "switch app logic (libnx stub)"   bash platform_switch1/test/host_test.sh
 run "switch app logic, sysmodule build" env HOST_DEFS=-DSS_NO_NS bash platform_switch1/test/host_test.sh
-run "linux (Eden) end to end"          make -C platform_linux test
+run "linux clients end to end"         make -C platform_linux test
 run "docs: relative links resolve" python3 tools/check_links.py
 run "makefile wiring (3 console builds)" bash tools/check_makefiles.sh
 run "libnx-facing syntax: app + sysmodule" bash -c '
