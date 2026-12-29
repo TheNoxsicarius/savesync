@@ -35,8 +35,12 @@ To run `watch` at login, see `savesync-eden.service`. Stop it before running `sy
 
 ## Steam games (`savesync-steam`)
 
-Syncs selected Proton games with their Switch version's save. Currently: **Nine Sols**
-(`saveslotN/flags.sav`). Automated tests only, not yet tried with the real game.
+Syncs selected Proton games with their Switch version's save. Built in:
+
+| Game | Synced files | Tested by hand |
+|---|---|---|
+| Nine Sols | `saveslotN/flags.sav` | Switch to Steam |
+| Hades II | `ProfileN.sav`, `ProfileN.v.sav`, `ProfileN_Temp.sav` | Both directions between Steam and Switch 1 and Switch 2 (both Switch editions) |
 
 ```bash
 make -C platform_linux install
@@ -46,13 +50,13 @@ savesync-steam sync    # or: watch (see savesync-steam.service)
 ```
 
 - Sync the game from the Switch first; the PC never creates the hub entry.
-- Only the listed files are touched. Other files in the Switch save (`PlayerPrefs`) are preserved on the hub.
+- Only the listed files are touched. Other files in the Switch save (such as `PlayerPrefs`) are preserved on the hub.
 - Back up the game's save folder before the first sync. If Steam Cloud reports a conflict at the next
   launch, choose the local files.
 
 ### Adding games
 Copy `platform_linux/steam-games.ini` to `~/.config/savesync/` and add a section. The file replaces
-the built-in list (Nine Sols), so keep that section.
+the built-in list, so keep the sections you want.
 
 1. Fill in `appid`, `switch` (title ID), `path`, `file` and `process`.
 2. Sync the game from the Switch, then run `savesync-steam list`. It shows which files on each side

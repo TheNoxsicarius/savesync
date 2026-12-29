@@ -38,7 +38,7 @@ you decide which one wins.
 | Sync engine (`core/`) | 140 checks, also under AddressSanitizer/UBSan. A simulated 3-console setup covers conflicts, races, corrupted downloads, crashes mid-write, rollbacks. |
 | Switch 1 app (`platform_switch1/`) | An earlier version of the app (config-file only, no menus) **ran on a real Switch 1 and synced 5 games**. The menus and settings screens were added afterwards and are tested on a PC only (against a stand-in for libnx). |
 | Switch 1 background module (`platform_switch1/sysmodule/`) | Decision logic is unit-tested (57 checks). **Never run on a console.** The permissions file and several libnx calls are unverified. |
-| Switch 2 app (`platform_switch2/`) | Same source as the Switch 1 app, built against libounce. **Never built or run.** |
+| Switch 2 app (`platform_switch2/`) | Same source as the Switch 1 app, built against libounce. **Built and used for manual sync on a Switch 2**, including a Hades II save shared with a Switch 1. |
 | Switch 2 background plugin | **Not written.** It needs kaiHEN's plugin API documentation, which I couldn't read (see [Roadmap](#roadmap)). |
 | Eden on Linux (`platform_linux/`) | Automated tests with a real hub and a simulated Eden folder. **Tested by hand with Eden on a Linux PC, syncing with a Switch.** |
 
@@ -75,7 +75,7 @@ syncing it: a running game keeps its save locked.
 | [`core/`](core/README.md) | The sync engine, portable C: manifests, conflict decisions, HTTP client, and the tests |
 | [`platform_switch1/`](platform_switch1/README.md) | Switch 1: the interactive app, shared logic, menus (`ui/`), background module (`sysmodule/`) |
 | [`platform_switch2/`](platform_switch2/README.md) | Switch 2 / kaiHEN build of the same app |
-| [`platform_linux/`](platform_linux/README.md) | Sync client for the Eden emulator on Linux, and for Nine Sols on Steam |
+| [`platform_linux/`](platform_linux/README.md) | Sync client for the Eden emulator on Linux, and for selected Steam games |
 | `tools/` | `publish.sh`, `preview_ui.sh` (see every menu screen without a console), Makefile wiring check |
 
 ## Building

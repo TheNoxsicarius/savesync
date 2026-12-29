@@ -43,7 +43,15 @@ static const char DEFAULT_GAMES[] =
     "switch = 0100D810170D0000\n"
     "path = AppData/LocalLow/RedCandleGames/NineSols\n"
     "file = saveslot#/flags.sav\n"
-    "process = NineSols.exe\n";
+    "process = NineSols.exe\n"
+    "[Hades II]\n"
+    "appid = 1145350\n"
+    "switch = 0100A00019DE0000\n"
+    "path = Saved Games/Hades II\n"
+    "file = Profile#.sav\n"
+    "file = Profile#.v.sav\n"
+    "file = Profile#_Temp.sav\n"
+    "process = Hades2.exe\n";
 
 static prefs_t g_cfg;
 static ss_http_cfg g_http;
