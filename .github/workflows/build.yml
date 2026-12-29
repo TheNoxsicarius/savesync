@@ -12,8 +12,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Make sure libnx and the Switch tools are installed
-        run: dkp-pacman -Sy --noconfirm switch-dev
       - name: Build the interactive app
         run: make -C platform_switch1
       - name: Build the background module

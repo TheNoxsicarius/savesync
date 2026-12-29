@@ -16,7 +16,6 @@ jobs:
     container: devkitpro/devkita64:latest
     steps:
       - uses: actions/checkout@v4
-      - run: dkp-pacman -Sy --noconfirm switch-dev
       - run: make -C platform_switch1
       - run: make -C platform_switch1/sysmodule stage
       - uses: actions/upload-artifact@v4
