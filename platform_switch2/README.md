@@ -61,9 +61,21 @@ Things to watch when you first try it, roughly most to least likely:
 6. **Save access itself:** that Switch 2 save archives open and write through the same calls. Checkpoint's Switch 2
    fork backs saves up, which suggests reading works; writing back (restoring) is the part its README lists as untested.
 
-## Not done: automatic background sync on Switch 2
-Switch 1 has an Atmosphère sysmodule (`../platform_switch1/sysmodule/`). The Switch 2 equivalent is a kaiHEN **plugin**
-(a `.nso` in `/kaihen/plugins/`). All of its decisions already exist and are tested (`sysmodule/source/sched.c`, `shared/app.c`);
-what is missing is the glue to kaiHEN's plugin runtime, and I can't write that without seeing its API.
-To build it I need `libkaihen/PLUGINS.md` and the example plugin's `main.c` from ounce-devkit's `examples/`.
-Open question for hardware: can a plugin see which game is running and when it closes?
+## Background sync (plugin + Ultrahand)
+`plugin/` is a kaiHEN plugin that does what the Switch 1 sysmodule does: a full pass after boot, a sync after a
+game closes, and a periodic check of the hub. It uses the app's config. Conflicts are only logged; resolve them
+in the app.
+
+**Status: not yet run on a console.** The sync logic is the tested Switch 1 code; the plugin itself has only been
+type-checked against libounce's and kaiHEN's headers.
+
+Needs kaiHEN 1.0.0 or newer and a current devkit (`sudo dkp-pacman -Syu`).
+```bash
+make -C platform_switch2/plugin stage     # then copy the contents of plugin/dist/ to the SD card root
+```
+Restart and start kaiHEN. In Ultrahand, open **Packages > SaveSync** for status, on/off, start at boot and
+**Sync Now**. The log is `/switch/savesync/sysmodule.log`.
+
+**First run:** back up your saves. Check the log shows `pm=... account=1 socket=1`, then open a game: the log must
+show `Game <id> running`, and `Game closed` after you close it. If it doesn't, turn the plugin off. Turning it off
+while it is syncing can end it after 5 seconds; the sync is redone next time.

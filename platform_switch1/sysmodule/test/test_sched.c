@@ -139,6 +139,14 @@ int main(void) {
     sched_done(&s, step(&s, 100, 0, 1, 0), 110, 0);
     CHECK(s.npending == 0);
 
+    SECTION("sync now: a full pass is queued, but still waits for the game to close");
+    sched_init(&s, 0, 5, 300);
+    sched_done(&s, step(&s, 0, 0, 1, 0), 0, 0);
+    step(&s, 10, GAME_A, 1, 0);
+    sched_request_full(&s, 11);
+    CHECK(step(&s, 12, GAME_A, 1, 0).kind == SCHED_NONE);
+    CHECK(step(&s, 20, 0, 1, 0).kind == SCHED_SYNC_ALL);
+
     SECTION("a failed probe retries soon; a good one waits the full interval");
     sched_init(&s, 0, 5, 300);
     sched_done(&s, step(&s, 0, 0, 1, 0), 0, 0);

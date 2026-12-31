@@ -51,6 +51,9 @@ void sched_configure(sched_t *s, uint32_t exit_delay_s, uint32_t interval_s, uin
  * online: network is up. blocked: the interactive app is open. */
 sched_action sched_step(sched_t *s, uint32_t now_s, uint64_t running_tid, int online, int blocked);
 
+/* "Sync now": queue another full pass. It still waits for games to close and the network. */
+void sched_request_full(sched_t *s, uint32_t now_s);
+
 /* Report the outcome of an action returned by sched_step. retry != 0 means
  * "didn't fully work, try again later". */
 void sched_done(sched_t *s, sched_action a, uint32_t now_s, int retry);

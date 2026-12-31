@@ -45,6 +45,11 @@ void sched_configure(sched_t *s, uint32_t exit_delay_s, uint32_t interval_s, uin
     }
 }
 
+void sched_request_full(sched_t *s, uint32_t now_s) {
+    s->full_pass_done = 0;
+    s->all_due = now_s;
+}
+
 sched_action sched_step(sched_t *s, uint32_t now_s, uint64_t running_tid, int online, int blocked) {
     sched_action none = {SCHED_NONE, 0};
     int i;
