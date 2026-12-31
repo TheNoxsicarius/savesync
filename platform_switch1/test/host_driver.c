@@ -20,6 +20,14 @@ static ss_action ask(void *u, const char *label, ss_manifest *l, ss_manifest *h)
     return SS_NOTHING;
 }
 
+/* SS_STOP_AFTER=n: a "game launches" after n saves */
+static int stop_after(void *u) {
+    static int asked;
+    const char *n = getenv("SS_STOP_AFTER");
+    (void)u;
+    return n && asked++ >= atoi(n);
+}
+
 int main(int argc, char **argv) {
     app_ui ui;
     app_summary s;
@@ -28,6 +36,7 @@ int main(int argc, char **argv) {
     mode = argv[2];
     memset(&ui, 0, sizeof ui);
     ui.log = log_line;
+    ui.should_stop = stop_after;
     if (strcmp(mode, "none")) ui.ask_conflict = ask;
     {   /* passes may be chained with '+' inside ONE process, like the background module does */
         char passes[256], *tok, *sv = NULL;

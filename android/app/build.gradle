@@ -1,0 +1,7 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+    namespace 'dev.savesync.android'
+    compileSdk 35
+    defaultConfig { applicationId 'dev.savesync.android'; minSdk 26; targetSdk 34; versionCode 1; versionName '0.1' }
+    externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
+}

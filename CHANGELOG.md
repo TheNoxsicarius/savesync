@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Switch 2 plugin: holds fewer service sessions (aimed at error 2011-0102 when launching Switch 2 games).
+- Background sync (Switch 1 and 2) stops between saves when a game is launched.
+- Switch 2: background sync plugin for kaiHEN with an Ultrahand package (not yet run on a console).
 - `savesync-steam`: games are now defined in `steam-games.ini`, with file patterns.
 - New: `savesync-steam`, syncing Nine Sols and Hades II (Steam, Proton) with their Switch saves. Hades II tested both ways with Switch 1 and Switch 2; Nine Sols from Switch to Steam.
 - Switch 2 app: built and used for manual sync on real hardware.

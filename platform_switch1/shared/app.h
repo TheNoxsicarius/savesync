@@ -18,6 +18,8 @@ typedef struct {
      * console's), or SS_NOTHING (skip). May be NULL: conflicts are skipped. */
     ss_action (*ask_conflict)(void *user, const char *label, ss_manifest *local,
                               ss_manifest *hub);
+    /* asked before each save: nonzero ends the pass (a game was launched). May be NULL. */
+    int (*should_stop)(void *user);
 } app_ui;
 
 typedef struct {

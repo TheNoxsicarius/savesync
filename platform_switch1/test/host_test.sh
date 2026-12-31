@@ -230,6 +230,10 @@ echo "- allowlist still works when title= lines exist (explicit list wins over s
 out=$(run c1 none)
 check "listed titles only"                 '[[ $out == *"Syncing the 2 title(s) listed in the config"* ]]'
 
+echo "- a game launching mid-pass stops it before the next save"
+out=$(run c1 none SS_STOP_AFTER=1)
+check "stops after one save and asks to retry" '[[ $out == *"stopping the pass"* && $out == *"retry=1"* && $(grep -c "syncing\.\.\." <<<"$out") -eq 1 ]]'
+
 echo "- bad config is reported, not crashed on"
 sed -i '/^host/d' "$T/c1/sd/config/savesync/config.ini"
 out=$(run c1 none); rc=$?

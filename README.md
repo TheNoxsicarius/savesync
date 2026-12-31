@@ -39,7 +39,7 @@ you decide which one wins.
 | Switch 1 app (`platform_switch1/`) | An earlier version of the app (config-file only, no menus) **ran on a real Switch 1 and synced 5 games**. The menus and settings screens were added afterwards and are tested on a PC only (against a stand-in for libnx). |
 | Switch 1 background module (`platform_switch1/sysmodule/`) | Decision logic is unit-tested (57 checks). **Never run on a console.** The permissions file and several libnx calls are unverified. |
 | Switch 2 app (`platform_switch2/`) | Same source as the Switch 1 app, built against libounce. **Built and used for manual sync on a Switch 2**, including a Hades II save shared with a Switch 1. |
-| Switch 2 background plugin | **Not written.** It needs kaiHEN's plugin API documentation, which I couldn't read (see [Roadmap](#roadmap)). |
+| Switch 2 background plugin (`platform_switch2/plugin/`) | Written, with an Ultrahand package. **Not yet run on a console.** |
 | Eden on Linux (`platform_linux/`) | Automated tests with a real hub and a simulated Eden folder. **Tested by hand with Eden on a Linux PC, syncing with a Switch.** |
 
 If you try it on hardware, please open a *Hardware report* issue, whether it works or not.
@@ -106,8 +106,7 @@ Everything that doesn't need a console can be tested with `./run_all_tests.sh` (
 - Rolling a save back can upset games with online features. Use the Games screen to leave those out.
 
 ## Roadmap
-- Switch 2 background plugin (kaiHEN): the decision logic and sync code already exist and are tested; what's missing is the glue to
-  kaiHEN's plugin runtime. It needs `libkaihen/PLUGINS.md` and the example plugin from ounce-devkit.
+- Switch 2 background plugin (kaiHEN): first run on hardware.
 - TLS for the console-to-hub connection (the transport is a four-function interface, so a libcurl/mbedtls version drops in).
 - Cache file hashes so large saves aren't re-read on every sync.
 - Create a game's save slot on a console that doesn't have one yet.

@@ -24,3 +24,24 @@ jobs:
             platform_switch1/savesync.nro
             platform_switch1/sysmodule/dist
           if-no-files-found: warn
+
+  switch2-plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+      # from source: no package server needed. Pinned to the releases the plugin was written against.
+      - name: Build libounce and libkaihen
+        run: |
+          git clone --depth 1 --branch 20261127 --recurse-submodules https://github.com/ouncebrew/libounce /tmp/libounce
+          make -C /tmp/libounce -j"$(nproc)"
+          make -C /tmp/libounce install
+          git clone --depth 1 --branch 1.0.0 https://github.com/ouncebrew/kaihen /tmp/kaihen
+          make -C /tmp/kaihen/libkaihen install
+      - name: Build the plugin
+        run: make -C platform_switch2/plugin stage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: savesync-switch2-plugin
+          path: platform_switch2/plugin/dist/

@@ -108,6 +108,8 @@ static int app_open(uint32_t now) {
     return (now - since) < LOCK_STALE_S;
 }
 
+static int game_started(void *user) { (void)user; return running_title() != 0; }
+
 /* ---- what the sync code reports to ---------------------------------------- */
 static void ui_log(void *user, const char *line) { (void)user; sslog("%s", line); }
 
@@ -133,6 +135,7 @@ int main(void) {
     memset(&ui, 0, sizeof ui);
     ui.log = ui_log;
     ui.ask_conflict = ui_conflict;
+    ui.should_stop = game_started;
 
     sslog("SaveSync background module " VERSION " started (pm=%d nifm=%d account=%d socket=%d)",
           g_have_pm, g_have_nifm, g_have_account, g_have_socket);
