@@ -69,7 +69,13 @@ in the app.
 **Status: not yet run on a console.** The sync logic is the tested Switch 1 code; the plugin itself has only been
 type-checked against libounce's and kaiHEN's headers.
 
-Needs kaiHEN 1.0.0 or newer and a current devkit (`sudo dkp-pacman -Syu`).
+Needs kaiHEN 1.0.0 or newer on the console, and libkaihen 1.0.0 or newer to build. The `[ounce]` package
+repository still had an older libkaihen when this was written, so build it from source once:
+```bash
+git clone --depth 1 --branch 1.0.0 https://github.com/ouncebrew/kaihen
+make -C kaihen/libkaihen && sudo make -C kaihen/libkaihen install
+```
+Then:
 ```bash
 make -C platform_switch2/plugin stage     # then copy the contents of plugin/dist/ to the SD card root
 ```

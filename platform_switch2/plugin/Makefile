@@ -1,7 +1,7 @@
 # SaveSync background plugin for Switch 2 (kaiHEN).
 #   make          -> savesync.nso
 #   make stage    -> dist/ (copy its contents to the SD card root)
-# Needs ounce-devkit with a current libounce and libkaihen (sudo dkp-pacman -Syu).
+# Needs ounce-devkit, plus libkaihen 1.0.0 or newer (see ../README.md: the package can be older).
 ifeq ($(strip $(DEVKITPRO)),)
 $(error "Please set DEVKITPRO in your environment")
 endif
