@@ -457,6 +457,12 @@ static void run_jobs(const job_t *jobs, size_t n, const app_ui *ui, app_summary 
         if (cn) snprintf(name, sizeof name, "%.80s", cn);
         else title_name(jobs[i].tid, name, sizeof name);
 
+        if (ui->should_stop && ui->should_stop(ui->user)) {
+            say(ui, "A game is starting - stopping the pass.");
+            sum->retry++;
+            break;
+        }
+
         switch (sync_one(ui, jobs[i].tid, name, &g_users[jobs[i].user],
                          g_aliases[jobs[i].user], jobs[i].hub_ver)) {
         case OUT_UNCHANGED: sum->unchanged++; break;

@@ -82,6 +82,12 @@ make -C platform_switch2/plugin stage     # then copy the contents of plugin/dis
 Restart and start kaiHEN. In Ultrahand, open **Packages > SaveSync** for status, on/off, start at boot and
 **Sync Now**. The log is `/switch/savesync/sysmodule.log`.
 
-**First run:** back up your saves. Check the log shows `pm=... account=1 socket=1`, then open a game: the log must
+**Known problem:** with the plugin on, Switch 2 games (including Hades II Switch 2 Edition) have crashed at
+launch with error 2011-0102 (out of server session memory), while a Switch 1 game started normally. The plugin
+now holds fewer service sessions, which has not been confirmed to fix it. Keep the plugin off unless you are
+diagnosing it. An empty file `/config/savesync/diag_idle` makes the plugin load without using the network,
+accounts or saves.
+
+**First run:** back up your saves. Check the log has no `Could not open services` line, then open a game: the log must
 show `Game <id> running`, and `Game closed` after you close it. If it doesn't, turn the plugin off. Turning it off
 while it is syncing can end it after 5 seconds; the sync is redone next time.

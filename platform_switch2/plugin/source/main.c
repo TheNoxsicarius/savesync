@@ -23,15 +23,20 @@
 #define LOCK_STALE_S 900
 #define REQUEST_PATH "sdmc:/config/savesync/sync.request"
 #define STATUS_PATH "sdmc:/config/savesync/status.ini"
+/* diagnostic: if this file exists at start, load the plugin but touch nothing else */
+#define IDLE_FLAG "sdmc:/config/savesync/diag_idle"
 
 u32 __nx_applet_type = AppletType_None;
 size_t __nx_heap_size = 0x400000;
+/* Every open service session costs system session memory, and games ran short of it
+ * (error 2011-0102). Hold as few as possible: one for FS, the rest only during a pass. */
+u32 __nx_fs_num_sessions = 1;
 
 /* the plugin runtime replaces libounce's application setup */
 void __appInit(void) {}
 void __appExit(void) {}
 
-static int g_have_pm, g_have_nifm, g_have_account, g_have_socket;
+static int g_have_account, g_have_socket;
 static char g_state[48] = "starting", g_last[128] = "nothing yet";
 
 /* read by the Ultrahand package; rewritten only when something changes */
@@ -49,54 +54,57 @@ static void set_state(const char *s) {
 }
 
 /* ---- services ------------------------------------------------------------ */
-static void services_init(void) {
-    SocketInitConfig sc;
+static void read_firmware_version(void) {
+    SetSysFirmwareVersion fw;
+    if (R_FAILED(setsysInitialize())) return;
+    if (R_SUCCEEDED(setsysGetFirmwareVersion(&fw)))
+        hosversionSet(MAKEHOSVERSION(fw.major, fw.minor, fw.micro));
+    setsysExit();
+}
 
-    if (R_SUCCEEDED(setsysInitialize())) {
-        SetSysFirmwareVersion fw;
-        if (R_SUCCEEDED(setsysGetFirmwareVersion(&fw)))
-            hosversionSet(MAKEHOSVERSION(fw.major, fw.minor, fw.micro));
-        setsysExit();
-    }
-    g_have_pm = R_SUCCEEDED(pmdmntInitialize());
-    g_have_nifm = R_SUCCEEDED(nifmInitialize(NifmServiceType_User));
-    g_have_account = R_SUCCEEDED(accountInitialize(AccountServiceType_System)) ||
-                     R_SUCCEEDED(accountInitialize(AccountServiceType_Application));
-
-    sc = *socketGetDefaultInitConfig();
+/* accounts and sockets: opened for one pass, closed again right after */
+static int services_open(void) {
+    SocketInitConfig sc = *socketGetDefaultInitConfig();
     sc.tcp_tx_buf_size = 0x4000;
     sc.tcp_rx_buf_size = 0x4000;
     sc.tcp_tx_buf_max_size = 0x10000;
     sc.tcp_rx_buf_max_size = 0x10000;
     sc.sb_efficiency = 1;
+    sc.num_bsd_sessions = 1; /* only the main thread uses the network */
+
+    g_have_account = R_SUCCEEDED(accountInitialize(AccountServiceType_System)) ||
+                     R_SUCCEEDED(accountInitialize(AccountServiceType_Application));
     g_have_socket = R_SUCCEEDED(socketInitialize(&sc));
+    if (g_have_account && g_have_socket) return 1;
+    sslog("Could not open services (account=%d socket=%d)", g_have_account, g_have_socket);
+    return 0;
 }
 
-static void services_exit(void) {
+static void services_close(void) {
     if (g_have_socket) socketExit();
     if (g_have_account) accountExit();
-    if (g_have_nifm) nifmExit();
-    if (g_have_pm) pmdmntExit();
+    g_have_socket = g_have_account = 0;
 }
 
 /* ---- facts about the system ---------------------------------------------- */
-/* HEN tells the plugin which game is running (suspended ones included). PM is a
- * second opinion for a kaiHEN that doesn't send that yet. */
-static uint64_t running_title(void) {
-    u64 program = pluginRunningApplication(), pid = 0;
-    if (program || !g_have_pm) return program;
-    if (R_FAILED(pmdmntGetApplicationProcessId(&pid)) || !pid) return 0;
-    if (R_FAILED(pmdmntGetProgramId(&program, pid))) return 0;
-    return program;
-}
+/* HEN tells the plugin which game is running (suspended ones included). */
+static uint64_t running_title(void) { return pluginRunningApplication(); }
 
-static int online(void) {
+/* asks at most every 15 s, and holds no session in between */
+static int online(uint32_t now) {
+    static uint32_t checked;
+    static int last;
     NifmInternetConnectionType type;
     u32 strength;
     NifmInternetConnectionStatus status;
-    if (!g_have_nifm || !g_have_socket) return 0;
-    if (R_FAILED(nifmGetInternetConnectionStatus(&type, &strength, &status))) return 0;
-    return status == NifmInternetConnectionStatus_Connected;
+    if (checked && now - checked < 15) return last;
+    checked = now;
+    last = 0;
+    if (R_FAILED(nifmInitialize(NifmServiceType_User))) return 0;
+    if (R_SUCCEEDED(nifmGetInternetConnectionStatus(&type, &strength, &status)))
+        last = status == NifmInternetConnectionStatus_Connected;
+    nifmExit();
+    return last;
 }
 
 /* true while the interactive app is open (and recently so) */
@@ -107,6 +115,8 @@ static int app_open(uint32_t now) {
     if (!seen) { seen = 1; since = now; }
     return (now - since) < LOCK_STALE_S;
 }
+
+static int game_started(void *user) { (void)user; return running_title() != 0; }
 
 /* ---- what the sync code reports to --------------------------------------- */
 static void ui_log(void *user, const char *line) { (void)user; sslog("%s", line); }
@@ -125,7 +135,7 @@ static void run_action(sched_t *sch, sched_action a, app_ui *ui) {
 
     memset(&sum, 0, sizeof sum);
     set_state("syncing");
-    rc = g_have_account ? app_init(APP_CONFIG, ui) : -1; /* picks up config edits */
+    rc = services_open() ? app_init(APP_CONFIG, ui) : -1; /* picks up config edits */
     if (rc == 0) {
         set = app_get_settings();
         sched_configure(sch, (uint32_t)set->exit_delay_s, (uint32_t)set->interval_min * 60u, sslog_uptime_s());
@@ -133,6 +143,7 @@ static void run_action(sched_t *sch, sched_action a, app_ui *ui) {
         else if (a.kind == SCHED_SYNC_TITLE) rc = app_sync_title(a.tid, ui, &sum);
         else rc = app_sync_hub_changes(ui, &sum);
     }
+    services_close();
     if (rc != 0) {
         snprintf(g_last, sizeof g_last, "could not run, see the log");
         sslog("Could not run (config or profile problem)");
@@ -154,22 +165,23 @@ static void run(Handle exit_event) {
     memset(&ui, 0, sizeof ui);
     ui.log = ui_log;
     ui.ask_conflict = ui_conflict;
+    ui.should_stop = game_started;
 
-    sslog("SaveSync plugin started (pm=%d nifm=%d account=%d socket=%d)",
-          g_have_pm, g_have_nifm, g_have_account, g_have_socket);
+    sslog("SaveSync plugin started");
 
     sched_init(&sch, 60, 5, 5 * 60);
-    if (g_have_account && app_init(APP_CONFIG, &ui) == 0) {
+    if (services_open() && app_init(APP_CONFIG, &ui) == 0) {
         const app_settings *set = app_get_settings();
         sched_init(&sch, (uint32_t)set->boot_delay_s, (uint32_t)set->exit_delay_s,
                    (uint32_t)set->interval_min * 60u);
     }
+    services_close();
 
     /* the exit event doubles as the loop's timer */
     while (R_FAILED(svcWaitSynchronizationSingle(exit_event, LOOP_NS))) {
         uint32_t now = sslog_uptime_s();
         uint64_t title = running_title();
-        int net = online(), blocked = app_open(now);
+        int net = title ? 0 : online(now), blocked = app_open(now);
         sched_action a;
 
         if (title != last_title) { /* also shows in the log that detection works */
@@ -212,9 +224,13 @@ static int plugin_main(void *context) {
     if (R_SUCCEEDED(rc)) rc = pluginServiceAcceptExit(&service, &exit_event);
     if (R_SUCCEEDED(rc)) rc = svcSignalEvent(ready);
     if (R_SUCCEEDED(rc)) {
-        services_init();
-        run(exit_event);
-        services_exit();
+        if (ss_file_exists(IDLE_FLAG)) {
+            sslog("DIAGNOSTIC IDLE: no network, accounts or saves");
+            svcWaitSynchronizationSingle(exit_event, UINT64_MAX);
+        } else {
+            read_firmware_version();
+            run(exit_event);
+        }
     }
     if (service.started) pluginServiceStop(&service);
     fsdevUnmountAll();
