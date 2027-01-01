@@ -16,5 +16,10 @@ Build: run the `android` GitHub workflow (or `gradle -p android :app:assembleDeb
 
 Device saves and other users' saves are not synced.
 
-Limits: manual sync only; one profile; default NAND/save location only; the app cannot detect whether Eden is running.
+## Background sync
+Turn it on in Settings. It runs about every 15 minutes (Android may delay it) on unmetered Wi-Fi while the screen is off.
+Conflicts arrive as a notification; nothing is overwritten until you choose.
+Fully close games after playing: a suspended game can later save over a downloaded one.
+
+Limits: one profile; default NAND/save location only; the app cannot detect whether Eden is running.
 Writes are not atomic. Backups are in `Android/data/dev.savesync.android/files/state/` and are removed on uninstall.

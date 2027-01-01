@@ -7,8 +7,8 @@ typedef struct { JNIEnv *env; jobject hooks; } ctx;
 static ss_action on_conflict(void *user, const char *key, ss_manifest *local, ss_manifest *hub) {
     ctx *c = user;
     char msg[256];
-    snprintf(msg, sizeof msg, "%s\nThis device: %zu file(s)\nHub: %zu file(s), from %s",
-             key, local->n, hub->n, hub->device);
+    snprintf(msg, sizeof msg, "%s\nThis device: %zu file(s)\nHub: v%u, %zu file(s), from %s",
+             key, local->n, (unsigned)hub->version, hub->n, hub->device);
     jclass k = (*c->env)->GetObjectClass(c->env, c->hooks);
     jmethodID m = (*c->env)->GetMethodID(c->env, k, "conflict", "(Ljava/lang/String;)I");
     return (ss_action)(*c->env)->CallIntMethod(c->env, c->hooks, m, (*c->env)->NewStringUTF(c->env, msg));
@@ -23,7 +23,7 @@ static int after_pull(void *user, const char *work) {
 }
 
 /* args: host, port, token, device, key, work dir, state dir */
-JNIEXPORT jstring JNICALL Java_dev_savesync_android_MainActivity_nativeSync(
+JNIEXPORT jstring JNICALL Java_dev_savesync_android_Syncer_nativeSync(
         JNIEnv *env, jclass cls, jobjectArray args, jobject hooks) {
     const char *a[7];
     jstring s[7];
