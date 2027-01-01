@@ -67,9 +67,9 @@ void __appInit(void) {
     sc.tcp_tx_buf_max_size = 0x10000;
     sc.tcp_rx_buf_max_size = 0x10000;
     sc.sb_efficiency = 1;
+    sc.num_bsd_sessions = 1; /* only the main thread uses the network */
     g_have_socket = R_SUCCEEDED(socketInitialize(&sc));
-
-    smExit();
+    /* sm stays open: every DNS lookup (getaddrinfo) asks it for sfdnsres again */
 }
 
 void __appExit(void) {
@@ -79,6 +79,7 @@ void __appExit(void) {
     if (g_have_pm) { pminfoExit(); pmdmntExit(); }
     fsdevUnmountAll();
     fsExit();
+    smExit();
 }
 
 /* ---- facts about the system ---------------------------------------------- */

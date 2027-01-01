@@ -233,7 +233,7 @@ u64 armTicksToNs(u64);
 typedef struct { u8 major, minor, micro; u8 pad[0x20]; } SetSysFirmwareVersion;
 typedef struct {
     u32 tcp_tx_buf_size, tcp_rx_buf_size, tcp_tx_buf_max_size, tcp_rx_buf_max_size;
-    u32 udp_tx_buf_size, udp_rx_buf_size, sb_efficiency;
+    u32 udp_tx_buf_size, udp_rx_buf_size, num_bsd_sessions, sb_efficiency;
 } SocketInitConfig;
 Result smInitialize(void); void smExit(void);
 Result setsysInitialize(void); void setsysExit(void);
