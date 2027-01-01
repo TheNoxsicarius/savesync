@@ -39,6 +39,9 @@ public class SettingsActivity extends Activity {
                 requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 2);
         });
         col.addView(auto);
+        MainActivity.button(col, "Allow running in the background (battery)", () -> startActivity(new Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:" + getPackageName()))));
     }
 
     private void showFolder() {
@@ -59,6 +62,6 @@ public class SettingsActivity extends Activity {
         SharedPreferences.Editor e = Syncer.prefs(this).edit();
         for (int i = 0; i < fields.length; i++) e.putString(Syncer.KEYS[i], fields[i].getText().toString().trim());
         e.putBoolean("auto", auto.isChecked()).apply();
-        SyncJob.schedule(this, auto.isChecked());
+        SyncService.apply(this, auto.isChecked());
     }
 }

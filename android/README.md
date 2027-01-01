@@ -17,7 +17,9 @@ Build: run the `android` GitHub workflow (or `gradle -p android :app:assembleDeb
 Device saves and other users' saves are not synced.
 
 ## Background sync
-Turn it on in Settings. It runs about every 15 minutes (Android may delay it) on unmetered Wi-Fi while the screen is off.
+Turn it on in Settings and allow the battery exemption. A persistent notification shows it is running.
+It syncs about 20 seconds after the screen turns off, then about every 15 minutes while it stays off, on unmetered networks only.
+Open the app once after force-stopping it.
 Conflicts arrive as a notification; nothing is overwritten until you choose.
 Fully close games after playing: a suspended game can later save over a downloaded one.
 
