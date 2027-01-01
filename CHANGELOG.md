@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Switch 1 background module: keep the service manager open so hub lookups can work; use one network session. Not yet run on a console.
 - Switch 2 plugin: holds fewer service sessions (aimed at error 2011-0102 when launching Switch 2 games).
 - Background sync (Switch 1 and 2) stops between saves when a game is launched.
 - Switch 2: background sync plugin for kaiHEN with an Ultrahand package (not yet run on a console).
