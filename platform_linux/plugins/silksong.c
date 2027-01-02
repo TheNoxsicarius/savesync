@@ -241,6 +241,19 @@ static buf to_switch(const buf *pc) {
     return out;
 }
 
+/* A PC folder can also hold saves that are already in Switch form (seen with restore points).
+ * They are passed on as they are, after the same checks. */
+static buf already_switch(const buf *in) {
+    buf inner = { 0 }, out = { 0 };
+    size_t len;
+    unsigned char *data = restore_data(in, &len);
+    if (data) b64dec(&inner, data, len);
+    check_json(data ? &inner : in);
+    free(inner.p);
+    add(&out, in->p, in->n);
+    return out;
+}
+
 /* ---- version stamp ----------------------------------------------------- */
 #define VER "\"version\":\""
 #define REV "\"RevisionBreak\":"
@@ -333,7 +346,7 @@ static buf slurp(const char *path) {
 
 int main(int argc, char **argv) {
     buf in, out, back;
-    int pc, i;
+    int pc, plain, i;
     FILE *f;
     if (argc < 5 || (strcmp(argv[1], "to-pc") && strcmp(argv[1], "to-switch"))) {
         fprintf(stderr, "usage: silksong to-pc|to-switch <name> <in> <out> [switch-save...]\n");
@@ -342,10 +355,13 @@ int main(int argc, char **argv) {
     pc = !strcmp(argv[1], "to-pc");
     aes_init("UKu52ePUBwetZ9wNX88o54dnfKRu0T1l"); /* the game's fixed save key */
     in = slurp(argv[3]);
-    out = pc ? to_pc(&in) : to_switch(&in);
+    plain = !pc && in.n && in.p[0] == '{';
+    out = pc ? to_pc(&in) : plain ? already_switch(&in) : to_switch(&in);
 
-    back = pc ? to_switch(&out) : to_pc(&out); /* must be reversible, or write nothing */
-    if (back.n != in.n || memcmp(back.p, in.p, in.n)) die("conversion check failed");
+    if (!plain) { /* a conversion must be reversible, or write nothing */
+        back = pc ? to_switch(&out) : to_pc(&out);
+        if (back.n != in.n || memcmp(back.p, in.p, in.n)) die("conversion check failed");
+    }
 
     if (!pc) {
         stamp mine, best = { "", -1 }, s;

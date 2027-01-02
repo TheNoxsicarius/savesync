@@ -84,6 +84,14 @@ steam sync || fail "pull the new slot"
 pc save "$T/sw/user2.dat" | cmp -s - "$SAVE/user2.dat" || fail "new slot"
 cmp -s "$SAVE/user1.dat" "$T/pc-original" || fail "slot 1 was rewritten"
 
+# an unencrypted restore point in the PC folder is uploaded as it is and left alone
+printf '{"data":"%s","n":3}' "$(json 1.0.100 5 4 | base64 -w0)" >"$SAVE/Restore_Points1/plain.dat"
+cp "$SAVE/Restore_Points1/plain.dat" "$T/plain"
+steam sync || fail "upload an unencrypted restore point"
+switch || fail "switch gets it"
+cmp -s "$T/sw/Restore_Points1/plain.dat" "$T/plain" || fail "passed on unchanged"
+cmp -s "$SAVE/Restore_Points1/plain.dat" "$T/plain" || fail "PC copy unchanged"
+
 echo garbage >"$SAVE/user1.dat"
 steam sync && fail "corrupt PC save must stop the sync"
 grep -q "nothing was changed" "$T/out" || fail "explains the failure"
