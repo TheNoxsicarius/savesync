@@ -6,7 +6,7 @@ Conflicts are still resolved in the SaveSync app.
 **Status: not yet run on a console.**
 
 ```bash
-sudo dkp-pacman -S switch-curl switch-zlib switch-minizip switch-mbedtls
+sudo dkp-pacman -S switch-curl switch-zlib switch-minizip
 git clone --depth 1 --branch v2.7.2 https://github.com/ppkantorski/libultrahand platform_switch1/overlay/lib/libultrahand
 make -C platform_switch1/overlay
 make -C platform_switch1/sysmodule stage   # the module must be rebuilt too

@@ -1,6 +1,6 @@
 # SaveSync overlay for Ultrahand (Switch 1).
 #   make            -> savesync.ovl, laid out in out/ as it goes on the SD card
-# Needs: dkp-pacman -S switch-curl switch-zlib switch-minizip switch-mbedtls
+# Needs: dkp-pacman -S switch-curl switch-zlib switch-minizip
 #        git clone --depth 1 --branch v2.7.2 https://github.com/ppkantorski/libultrahand lib/libultrahand
 .SUFFIXES:
 
@@ -31,7 +31,7 @@ CFLAGS := -Wall -O2 -ffunction-sections -fdata-sections $(ARCH) $(INCLUDE) -D__S
 CXXFLAGS := $(CFLAGS) -std=c++23 -fno-exceptions -fno-rtti -Wno-dangling-else
 ASFLAGS := $(ARCH)
 LDFLAGS := -specs=$(DEVKITPRO)/libnx/switch.specs $(ARCH) -Wl,--gc-sections -Wl,--as-needed
-LIBS := -lcurl -lz -lminizip -lmbedtls -lmbedx509 -lmbedcrypto -lnx
+LIBS := -lcurl -lz -lminizip -lnx
 LIBDIRS := $(PORTLIBS) $(LIBNX)
 
 include $(TOPDIR)/lib/libultrahand/ultrahand_overlay.mk
