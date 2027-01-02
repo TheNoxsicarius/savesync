@@ -239,5 +239,15 @@ sed -i '/^host/d' "$T/c1/sd/config/savesync/config.ini"
 out=$(run c1 none); rc=$?
 check "missing host reported"      '[[ $out == *"host is required"* ]]'
 
+echo "- a download bigger than the save journal is committed in parts"
+mkconsole c8 switch1-big "Alex" "" auto ""; mkconsole c9 switch1-big2 "Alex" "" auto ""
+B8=$T/c8/arch/0100ABAB00000000_1; B9=$T/c9/arch/0100ABAB00000000_1
+mkdir -p "$B8/rp" "$B9"
+for i in $(seq 8); do head -c 300000 /dev/urandom >"$B8/rp/$i.dat"; done
+run c8 none >/dev/null
+out=$(run c9 none SS_STUB_JOURNAL=700000); echo "$out" | sed 's/^/       /'
+check "large save downloads"           '[[ $out == *"downloaded v1 (8 file(s))"* ]]'
+check "all of it arrived"              'diff -r "$B8" "$B9" >/dev/null'
+
 echo; [ $fails -eq 0 ] && echo "switch1 host test: all passed" || echo "switch1 host test: $fails FAILED"
 exit $fails
