@@ -17,10 +17,15 @@ jobs:
       - name: Build the background module
         run: make -C platform_switch1/sysmodule stage
         continue-on-error: true   # never run on hardware yet; keep the app build green regardless
+      - name: Build the Ultrahand overlay
+        run: |
+          git clone --depth 1 --branch v2.7.2 https://github.com/ppkantorski/libultrahand platform_switch1/overlay/lib/libultrahand
+          make -C platform_switch1/overlay
       - uses: actions/upload-artifact@v4
         with:
           name: switch1
           path: |
+            platform_switch1/overlay/out
             platform_switch1/savesync.nro
             platform_switch1/sysmodule/dist
           if-no-files-found: warn

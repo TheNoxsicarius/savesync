@@ -11,6 +11,7 @@
  */
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include <switch.h>
 
@@ -109,6 +110,26 @@ static int app_open(uint32_t now) {
     return (now - since) < LOCK_STALE_S;
 }
 
+/* ---- what the overlay reads and asks for --------------------------------- */
+#define REQUEST_PATH "sdmc:/config/savesync/sync.request"
+#define STATUS_PATH "sdmc:/config/savesync/status.ini"
+
+static char g_state[48] = "starting", g_last[128] = "nothing yet";
+
+static void write_status(void) {
+    FILE *f = fopen(STATUS_PATH, "w");
+    if (!f) return;
+    fprintf(f, "[status]\nstate=%s\nlast=%s\n", g_state, g_last);
+    fclose(f);
+}
+
+/* rewritten only on a change, to spare the SD card */
+static void set_state(const char *s) {
+    if (!strcmp(g_state, s)) return;
+    snprintf(g_state, sizeof g_state, "%s", s);
+    write_status();
+}
+
 static int game_started(void *user) { (void)user; return running_title() != 0; }
 
 /* ---- what the sync code reports to ---------------------------------------- */
@@ -116,16 +137,20 @@ static void ui_log(void *user, const char *line) { (void)user; sslog("%s", line)
 
 static ss_action ui_conflict(void *user, const char *label, ss_manifest *local, ss_manifest *hub) {
     (void)user; (void)local; (void)hub;
+    snprintf(g_last, sizeof g_last, "conflict, open the SaveSync app");
     sslog("CONFLICT: %s changed on this console and on the hub. Run the SaveSync app to choose.", label);
     return SS_NOTHING; /* never decide this unattended */
 }
 
-static void report(const char *what, int rc, const app_summary *s) {
-    if (rc != 0)
+static void report(const char *what, int rc, const app_summary *s, int full) {
+    if (rc != 0) {
         sslog("%s: could not run (config or profile problem)", what);
-    else if (s->synced || s->failed || s->skipped)
-        sslog("%s: %d synced, %d unchanged, %d skipped, %d failed", what, s->synced,
-              s->unchanged, s->skipped, s->failed);
+        snprintf(g_last, sizeof g_last, "could not run, see the log");
+    } else if (s->synced || s->failed || s->skipped || full) {
+        snprintf(g_last, sizeof g_last, "%d synced, %d unchanged, %d skipped, %d failed", s->synced,
+                 s->unchanged, s->skipped, s->failed);
+        sslog("%s: %s", what, g_last);
+    }
 }
 
 int main(void) {
@@ -151,12 +176,21 @@ int main(void) {
 
     for (;;) {
         uint32_t now = sslog_uptime_s();
-        sched_action a = sched_step(&sch, now, running_title(), online(), app_open(now));
+        uint64_t title = running_title();
+        int net = online(), blocked = app_open(now);
+        sched_action a;
+
+        if (ss_file_exists(REQUEST_PATH) && unlink(REQUEST_PATH) == 0) {
+            sslog("Sync requested");
+            sched_request_full(&sch, now);
+        }
+        a = sched_step(&sch, now, title, net, blocked);
 
         if (a.kind != SCHED_NONE) {
             app_summary sum;
             int rc, retry;
             memset(&sum, 0, sizeof sum);
+            set_state("syncing");
 
             rc = g_have_account ? app_init(APP_CONFIG, &ui) : -1;   /* picks up config edits */
             if (rc == 0) {
@@ -166,21 +200,25 @@ int main(void) {
                 case SCHED_SYNC_ALL:
                     sslog("Full pass...");
                     rc = app_sync_all(&ui, &sum);
-                    report("Full pass", rc, &sum);
+                    report("Full pass", rc, &sum, 1);
                     break;
                 case SCHED_SYNC_TITLE:
                     sslog("Game %016llX closed - syncing its save", (unsigned long long)a.tid);
                     rc = app_sync_title(a.tid, &ui, &sum);
-                    report("Game sync", rc, &sum);
+                    report("Game sync", rc, &sum, 0);
                     break;
                 default:
                     rc = app_sync_hub_changes(&ui, &sum);
-                    report("Hub check", rc, &sum);
+                    report("Hub check", rc, &sum, 0);
                     break;
                 }
             }
             retry = (rc != 0) || sum.retry > 0;
             sched_done(&sch, a, sslog_uptime_s(), retry);
+            write_status();
+        } else {
+            set_state(title ? "waiting for the game to close" : !net ? "offline"
+                      : blocked ? "app is open" : "idle");
         }
         svcSleepThread(LOOP_NS);
     }

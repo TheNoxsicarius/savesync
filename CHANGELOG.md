@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Switch 1: Ultrahand overlay for the background module (status, Sync now, on/off, start at boot, recent log). Not yet run on a console.
 - Switch 1 background module: keep the service manager open so hub lookups can work; use one network session. Not yet run on a console.
 - Switch 2 plugin: holds fewer service sessions (aimed at error 2011-0102 when launching Switch 2 games).
 - Background sync (Switch 1 and 2) stops between saves when a game is launched.
