@@ -23,7 +23,7 @@ compatibility testing, so **keep your own backups**.
 | Hub | Save storage with version history (Python or Docker) | [hub](hub/README.md) |
 | Switch 1 (Atmosphère) | App, background module, Ultrahand overlay | [app](platform_switch1/README.md), [module](platform_switch1/sysmodule/README.md), [overlay](platform_switch1/overlay/README.md) |
 | Switch 2 (kaiHEN) | App, background plugin, Ultrahand package | [Switch 2](platform_switch2/README.md) |
-| Linux | Eden emulator, and Nine Sols and Hades II on Steam | [Linux](platform_linux/README.md) |
+| Linux | Eden emulator; Nine Sols, Hades II and Hollow Knight: Silksong on Steam | [Linux](platform_linux/README.md) |
 | Android | Eden and Peanuts Native | [Android](android/README.md) |
 
 ## Quick start
@@ -66,7 +66,7 @@ SaveSync, go to **Settings**, choose **Test connection**, then **(+) Save**.
   crashed Switch 2 games at launch (error 2011-0102, out of session memory). Current builds hold far fewer sessions;
   if you see it again, turn the plugin off and report it.
 - Large saves are re-read and re-hashed on every sync.
-- Steam support depends on the game using the same save format on PC and Switch. Converting formats is not supported.
+- Steam support depends on the game using the same save format on PC and Switch. Where formats differ, a [plugin](platform_linux/plugins/README.md) is needed (Linux only).
 
 ## Building
 

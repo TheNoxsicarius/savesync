@@ -77,7 +77,8 @@ jobs:
           d=linux/savesync-linux-x86_64
           mkdir -p $d
           cp platform_linux/build/savesync-eden platform_linux/build/savesync-steam $d/
-          cp platform_linux/README.md platform_linux/*.ini platform_linux/*.service LICENSE $d/
+          cp -r platform_linux/build/plugins $d/
+          cp platform_linux/README.md platform_linux/*.ini platform_linux/*.service LICENSE THIRD_PARTY.md $d/
           tar -czf savesync-linux-x86_64.tar.gz -C linux savesync-linux-x86_64
       - uses: actions/upload-artifact@v4
         with:

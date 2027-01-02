@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Linux: `savesync-steam` plugins for games whose Steam and Switch save formats differ.
+- Linux: Hollow Knight: Silksong (native and Proton), through the `silksong` plugin.
 
 ## 0.2.0
 **Switch 1**

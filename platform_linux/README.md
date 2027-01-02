@@ -1,7 +1,7 @@
 # SaveSync for Linux: Eden and Steam
 
-Release tarballs contain ready-built `x86_64` programs: copy them to `~/.local/bin/` instead of running
-`make ... install`, and use the example `.ini` and `.service` files from the same folder.
+Release tarballs contain ready-built `x86_64` programs: copy them to `~/.local/bin/` (and the `plugins`
+folder to `~/.local/lib/savesync/`) instead of running `make ... install`, and use the example `.ini` and `.service` files from the same folder.
 
 ## Eden
 
@@ -40,12 +40,13 @@ To run `watch` at login, see `savesync-eden.service`. Stop it before running `sy
 
 ## Steam games (`savesync-steam`)
 
-Syncs selected Proton games with their Switch version's save. Built in:
+Syncs selected Steam games with their Switch version's save. Built in:
 
 | Game | Synced files | Tested by hand |
 |---|---|---|
 | Nine Sols | `saveslotN/flags.sav` | Switch to Steam |
 | Hades II | `ProfileN.sav`, `ProfileN.v.sav`, `ProfileN_Temp.sav` | Both directions between Steam and Switch 1 and Switch 2 (both Switch editions) |
+| Hollow Knight: Silksong | `userN.dat`, `Restore_PointsN/*.dat`, converted by the `silksong` [plugin](plugins/README.md) | Not yet (automated tests only) |
 
 ```bash
 make -C platform_linux install
@@ -55,9 +56,22 @@ savesync-steam sync    # or: watch (see savesync-steam.service)
 ```
 
 - Sync the game from the Switch first; the PC never creates the hub entry.
+- Proton games, plus the native Linux version where a game has a `native` line (Silksong).
 - Only the listed files are touched. Other files in the Switch save (such as `PlayerPrefs`) are preserved on the hub.
 - Back up the game's save folder before the first sync. If Steam Cloud reports a conflict at the next
   launch, choose the local files.
+
+### Hollow Knight: Silksong
+- Switch saves are plain JSON and Steam's are encrypted; the plugin converts both ways and refuses to write
+  anything that doesn't convert back byte for byte.
+- If the PC game is newer than the Switch's, uploads are marked with the Switch's version so that it loads them.
+- All four slots sync as one save. When you choose the hub's copy, a slot that exists only on the PC is removed
+  (it is in the backup).
+- Backups of your PC files, in Steam's format, are in `~/.local/share/savesync/steam/state/<key>/pc-backups/`.
+  The engine's `backups/` folder next to it holds the Switch format.
+- `shared.dat` (achievements) is not converted or synced to the PC.
+- With several Steam accounts, the folder saved to last is used; `savesync-steam list` shows which.
+- If you already have your own `steam-games.ini`, copy the Silksong section into it.
 
 ### Adding games
 Copy `platform_linux/steam-games.ini` to `~/.config/savesync/` and add a section. The file replaces
@@ -70,6 +84,6 @@ the built-in list, so keep the sections you want.
    prove that the format is the same.
 4. Back up both saves, then `savesync-steam sync`. Restart `watch` after editing the file.
 
-Not supported: names that differ between Steam and Switch, format conversion, native Linux versions,
-and saves kept outside the Proton user folder (for example Steam `userdata`).
+Not supported: names that differ between Steam and Switch, and saves kept in Steam `userdata`.
+A different save format needs a [plugin](plugins/README.md).
 
