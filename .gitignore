@@ -24,3 +24,6 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+platform_switch1/overlay/lib/
+platform_switch1/overlay/out/
+*.ovl
