@@ -1,8 +1,10 @@
 name: release
-# Push a tag like v0.1.0 to publish a release with ready-to-extract SD card zips.
+# Push a tag like v0.2.0 to publish a release. "Run workflow" (Actions tab) is a dry run:
+# it builds the same packages and attaches them to the run without publishing anything.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -10,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: ./run_all_tests.sh
 
-  build:
+  switch1:
     needs: test
     runs-on: ubuntu-latest
     container: devkitpro/devkita64:latest
@@ -18,15 +20,87 @@ jobs:
       - uses: actions/checkout@v4
       - run: make -C platform_switch1
       - run: make -C platform_switch1/sysmodule stage
+      - name: Build the Ultrahand overlay
+        run: |
+          git clone --depth 1 --branch v2.7.2 https://github.com/ppkantorski/libultrahand platform_switch1/overlay/lib/libultrahand
+          make -C platform_switch1/overlay
+      - name: Lay out the SD card
+        run: |
+          mkdir -p sd/switch/savesync sd/config/savesync sd/licenses
+          cp platform_switch1/savesync.nro sd/switch/savesync/
+          cp -r platform_switch1/sysmodule/dist/atmosphere sd/
+          cp -r platform_switch1/overlay/out/. sd/
+          cp platform_switch1/config.example.ini sd/config/savesync/
+          cp LICENSE THIRD_PARTY.md sd/licenses/
+          cp platform_switch1/overlay/lib/libultrahand/LICENSE sd/licenses/libultrahand-GPL-2.0.txt
+          cp platform_switch1/overlay/lib/libultrahand/SUB_LICENSE sd/licenses/libultrahand-CC-BY-4.0.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: console-builds
-          path: |
-            platform_switch1/savesync.nro
-            platform_switch1/sysmodule/dist
+          name: switch1
+          path: sd/
+
+  switch2:
+    needs: test
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build libounce and libkaihen
+        run: |
+          git clone --depth 1 --branch 20261127 --recurse-submodules https://github.com/ouncebrew/libounce /tmp/libounce
+          make -C /tmp/libounce -j"$(nproc)"
+          make -C /tmp/libounce install
+          git clone --depth 1 --branch 1.0.0 https://github.com/ouncebrew/kaihen /tmp/kaihen
+          make -C /tmp/kaihen/libkaihen install
+      - run: make -C platform_switch2
+      - run: make -C platform_switch2/plugin stage
+      - name: Lay out the SD card
+        run: |
+          mkdir -p sd/switch/savesync sd/config/savesync sd/licenses
+          cp -r platform_switch2/plugin/dist/. sd/
+          cp platform_switch2/savesync.nro sd/switch/savesync/
+          cp platform_switch2/config.example.ini sd/config/savesync/
+          cp LICENSE THIRD_PARTY.md sd/licenses/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: switch2
+          path: sd/
+
+  linux:
+    needs: test
+    runs-on: ubuntu-22.04   # an older glibc, so the binaries run on more distributions
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C platform_linux
+      - name: Collect
+        run: |
+          d=linux/savesync-linux-x86_64
+          mkdir -p $d
+          cp platform_linux/build/savesync-eden platform_linux/build/savesync-steam $d/
+          cp platform_linux/README.md platform_linux/*.ini platform_linux/*.service LICENSE $d/
+          tar -czf savesync-linux-x86_64.tar.gz -C linux savesync-linux-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: savesync-linux-x86_64.tar.gz
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: gradle -p android :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: android/app/build/outputs/apk/debug/*.apk
 
   package:
-    needs: build
+    needs: [switch1, switch2, linux, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -34,22 +108,26 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: console-builds
           path: artifacts
-      - name: Assemble the zips
+      - name: Assemble the packages
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          mkdir -p out/app/switch/savesync out/module hubpkg
-          cp artifacts/savesync.nro out/app/switch/savesync/savesync.nro
-          cp -r artifacts/dist/atmosphere out/module/atmosphere
-          cp -r hub hubpkg/savesync-hub && rm -rf hubpkg/savesync-hub/__pycache__ hubpkg/savesync-hub/test_hub.py
-          (cd out/app && zip -r "../../SaveSync-Switch1-app-${TAG}.zip" .)
-          (cd out/module && zip -r "../../SaveSync-Switch1-background-module-${TAG}.zip" .)
-          (cd hubpkg && zip -r "../SaveSync-hub-${TAG}.zip" .)
+          V="${GITHUB_REF_NAME//\//-}"
+          mkdir -p out hubpkg
+          (cd artifacts/switch1 && zip -r "../../out/SaveSync-Switch1-$V.zip" .)
+          (cd artifacts/switch2 && zip -r "../../out/SaveSync-Switch2-$V.zip" .)
+          cp artifacts/linux/savesync-linux-x86_64.tar.gz "out/SaveSync-Linux-x86_64-$V.tar.gz"
+          cp artifacts/android/*.apk "out/SaveSync-Android-$V.apk"
+          cp -r hub hubpkg/savesync-hub
+          rm -rf hubpkg/savesync-hub/__pycache__ hubpkg/savesync-hub/test_hub.py
+          cp LICENSE hubpkg/savesync-hub/
+          (cd hubpkg && zip -r "../out/SaveSync-hub-$V.zip" .)
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-packages
+          path: out/
       - uses: softprops/action-gh-release@v2
+        if: github.ref_type == 'tag'
         with:
           generate_release_notes: true
-          files: |
-            SaveSync-Switch1-app-*.zip
-            SaveSync-Switch1-background-module-*.zip
-            SaveSync-hub-*.zip
+          files: out/*

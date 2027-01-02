@@ -1,6 +1,6 @@
 # Contributing
 
-The most useful thing you can do right now is **try it on a real console and file a hardware report**
+The most useful thing you can do right now is **try it on your own hardware and file a hardware report**
 (an issue template is provided), including when it works.
 
 ## Running the tests
@@ -16,6 +16,7 @@ libnx stand-in, and a check that the three console Makefiles are wired correctly
 ## Where things are
 - `core/`: sync logic. Keep it free of console-specific code; the console layers call into it.
 - `platform_switch1/shared/`: logic shared by the app and the background module (config, passes over saves).
+- `platform_linux/`, `android/`: the PC and phone clients. Linux has end-to-end tests; Android is built by its own workflow.
 - `platform_switch1/ui/`: the menus, written against a tiny platform interface so they can be tested on a PC.
 - The libnx-facing files (`source/main.c`, `sysmodule/source/sysmain.c`) are intentionally thin. They are only syntax-checked against
   stand-in headers (`platform_switch1/test/stub/switch.h`), so changes there need a real build.

@@ -1,11 +1,11 @@
 ---
 name: Hardware report (it did / didn't work on my console)
-about: Most of the console code has only been tested on a PC. Reports from real consoles are the most useful thing you can send.
+about: Reports from real hardware, working or not, are the most useful thing you can send.
 title: "[hardware] "
 labels: hardware
 ---
 
-**Which part?** (interactive app / background module / Switch 2 app / hub)
+**Which part?** (Switch 1 app / module / overlay / Switch 2 app / plugin / Linux Eden / Linux Steam / Android / hub)
 
 **Console and software**
 - Console: (Switch 1 model, or Switch 2)
@@ -18,5 +18,6 @@ Exactly what you did and what you saw. Copy any on-screen message or result code
 **Did the games' saves look right afterwards?**
 
 **Logs** (remove your token!)
-- `/switch/savesync/sysmodule.log` (background module only)
+- `/switch/savesync/sysmodule.log` (module or plugin)
+- `journalctl --user -u savesync-eden` or `-u savesync-steam` (Linux)
 - The hub's console output around the time it happened

@@ -1,15 +1,25 @@
 # Changelog
 
 ## Unreleased
-- Switch 1: Ultrahand overlay for the background module (status, Sync now, on/off, start at boot, recent log). Not yet run on a console.
-- Switch 1 background module: keep the service manager open so hub lookups can work; use one network session. Not yet run on a console.
-- Switch 2 plugin: holds fewer service sessions (aimed at error 2011-0102 when launching Switch 2 games).
-- Background sync (Switch 1 and 2) stops between saves when a game is launched.
-- Switch 2: background sync plugin for kaiHEN with an Ultrahand package (not yet run on a console).
-- `savesync-steam`: games are now defined in `steam-games.ini`, with file patterns.
-- New: `savesync-steam`, syncing Nine Sols and Hades II (Steam, Proton) with their Switch saves. Hades II tested both ways with Switch 1 and Switch 2; Nine Sols from Switch to Steam.
-- Switch 2 app: built and used for manual sync on real hardware.
-- New: `platform_linux/`, syncing the Eden emulator's saves on Linux (`savesync-eden`). Tested by hand with Eden, syncing with a Switch.
+
+## 0.2.0
+**Switch 1**
+- Background module, with fixes for hub lookups and stopping a pass when a game launches.
+- New Ultrahand overlay: status, Sync Now, on/off, start at boot, recent log.
+
+**Switch 2**
+- New kaiHEN background plugin with an Ultrahand package.
+- The plugin holds few service sessions, addressing error 2011-0102 when launching Switch 2 games.
+
+**Linux**
+- New `savesync-eden` for the Eden emulator.
+- New `savesync-steam` for Nine Sols and Hades II (Proton), with games definable in `steam-games.ini`.
+
+**Android**
+- New app for Eden and Peanuts Native, with background sync.
+
+**Project**
+- Release packages for every platform; third-party licence notices.
 
 ## 0.1.0 (first public version)
 - Hub with real, editable save files, version history, hand-edit detection, Docker support.

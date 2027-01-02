@@ -35,6 +35,7 @@ You get:
 /atmosphere/contents/4200000000005353/flags/boot2.flag  (start at boot; delete this to stop auto-start)
 ```
 Reboot (or start it from a sysmodule manager). Keep `savesync.nro` too: it resolves conflicts.
+The [Ultrahand overlay](../overlay/README.md) shows its status and controls it.
 
 You can change these in the interactive app: **Settings > Background module** (no hand-editing needed).
 They are stored as these optional config lines (all have defaults):
@@ -47,7 +48,7 @@ exit_delay = 5     # seconds after a game closes before its sync
 ## Is it working? Read the log
 `/switch/savesync/sysmodule.log` (rotates at ~200 KB, one `.old` kept). Times are seconds since the module started.
 ```
-[     1s] SaveSync background module 0.1.0 started (pm=1 nifm=1 account=1 socket=1)
+[     1s] SaveSync background module 0.2.0 started (pm=1 nifm=1 account=1 socket=1)
 [     1s] first full pass in 60s; hub check every 300s
 [    61s] Full pass... / Found 12 save(s) ... / Full pass: 0 synced, 12 unchanged ...
 [  900s] Game 0100ABCD01234000 closed - syncing its save
@@ -65,22 +66,6 @@ exit_delay = 5     # seconds after a game closes before its sync
   `4200000000005353` folder) from the SD card on a PC, and reboot.
 - A buggy sysmodule can show an Atmosphère error screen at boot. If that happens, remove the folder above
   on a PC; nothing else on the console is modified by installing it.
-
-## Not tested on hardware: what to suspect first
-This was written without access to a console or the real libnx/devkitPro toolchain. Everything that does
-not depend on the console passes its tests (scheduler: 57 checks; sync logic: against the real hub). These
-parts have **only** been syntax-checked against my own stand-in headers:
-1. **`main.json` (permissions).** The syscall and service lists are from memory. A missing entry means the
-   kernel kills the process the first time it uses it: you would see *no log file* or a log that stops early.
-   Compare against a known-working sysmodule's JSON (e.g. sys-ftpd-light, sys-clk) if so.
-2. **libnx names** in `sysmain.c`: `socketGetDefaultInitConfig` / `SocketInitConfig` fields,
-   `pmdmntGetApplicationProcessId`, `pminfoGetProgramId`, `fake_heap_start/end`. Compile errors will point at them.
-3. **Build tools:** `elf2nso`, `npdmtool`, `build_pfs0` invocations in the Makefile.
-4. **Behavior:** that a game's program id equals the title id used for its save; that its save can be opened
-   ~5 s after the process ends; that the account and filesystem services accept a sysmodule's requests.
-5. **Memory:** a 2 MB heap, 128 KB main-thread stack. Huge saves (thousands of files) are untested.
-
-If something fails, send me the log and the exact error and I'll fix it.
 
 ## Troubleshooting
 | Symptom | Likely cause |

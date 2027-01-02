@@ -1,9 +1,14 @@
-# SaveSync for Eden (Linux)
+# SaveSync for Linux: Eden and Steam
+
+Release tarballs contain ready-built `x86_64` programs: copy them to `~/.local/bin/` instead of running
+`make ... install`, and use the example `.ini` and `.service` files from the same folder.
+
+## Eden
 
 Syncs the saves of the [Eden](https://eden-emu.dev) emulator with your hub, alongside your consoles.
 
-**Status:** syncing has been tested by hand with Eden on a Linux PC and a Switch. The automated tests
-(`make -C platform_linux test`) use a simulated Eden folder. Still keep your own backups.
+Used with Eden on a Linux PC, syncing with a Switch. The automated tests (`make -C platform_linux test`) use a
+simulated Eden folder. Still keep your own backups.
 
 ```bash
 make -C platform_linux install                 # -> ~/.local/bin/savesync-eden
@@ -16,14 +21,14 @@ savesync-eden watch                            # sync at start, after Eden close
 
 To run `watch` at login, see `savesync-eden.service`. Stop it before running `sync` by hand.
 
-## Before the first sync
+### Before the first sync
 - Back up `~/.local/share/eden/nand/user/save/`.
 - Run `list`. A save is matched by title ID **and profile name**. Eden's default profile is called `Eden`,
   so you probably need a line such as `user = Eden|alex`.
 - Start each game once in Eden so its save folder exists. If the hub and Eden then both have data,
   you get a conflict prompt the first time.
 
-## Behaviour
+### Behaviour
 - Nothing is read or written while Eden is running.
 - A downloaded save replaces the whole folder by rename. Backups are in
   `~/.local/share/savesync/eden/state/<key>/backups/`.

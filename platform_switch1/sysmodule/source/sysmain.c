@@ -22,7 +22,7 @@
 #define INNER_HEAP_SIZE 0x200000 /* 2 MB: sockets' transfer memory + manifests + a few KB of state */
 #define LOOP_NS 2000000000LL     /* look at the system every 2 seconds */
 #define LOCK_STALE_S 900         /* an app.lock older than this is a crashed app's leftover */
-#define VERSION "0.1.0"
+#define VERSION "0.2.0"
 
 u32 __nx_applet_type = AppletType_None;
 u32 __nx_fs_num_sessions = 1;
