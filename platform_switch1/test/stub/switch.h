@@ -168,6 +168,13 @@ static Result fsdevCommitDevice(const char *name) {
     FILE *f;
     (void)name;
     if (getenv("SS_STUB_FAIL_COMMIT")) return 0x1234;
+    if (getenv("SS_STUB_JOURNAL")) { /* a commit holds only so many changed bytes */
+        snprintf(cmd, sizeof cmd,
+                 "cd '%s' && n=0; for f in $(find . -type f); do cmp -s \"$f\" '%s.snap'/\"$f\" || "
+                 "n=$((n+$(wc -c <\"$f\"))); done; [ $n -le %ld ]",
+                 stub_open_dir, stub_open_dir, atol(getenv("SS_STUB_JOURNAL")));
+        if (system(cmd) != 0) return 0x2345;
+    }
     snprintf(cmd, sizeof cmd, "rm -rf '%s.snap'", stub_open_dir);
     if (system(cmd) != 0) return 1;
     snprintf(cmd, sizeof cmd, "cp -a '%s' '%s.snap'", stub_open_dir, stub_open_dir); /* new baseline */

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Switch: large downloads are committed in parts, fixing "file I/O error" on saves such as Silksong's.
 - Linux: `savesync-steam` plugins for games whose Steam and Switch save formats differ.
 - Linux: Hollow Knight: Silksong (native and Proton), through the `silksong` plugin.
 

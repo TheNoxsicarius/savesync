@@ -1,6 +1,7 @@
 #include "app.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <inttypes.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -201,16 +202,28 @@ static Result mount_save(uint64_t tid, AccountUid uid) {
 
 static void unmount_save(void) { fsdevUnmountDevice(SAVE_DEV); }
 
+/* A save archive journals its writes and can only hold so much before a commit. Changes up to
+ * this size are committed together; anything bigger goes in parts. */
+#define SAVE_BATCH (512 * 1024)
+
+static int commit_save(const app_ui *ui) {
+    Result rc = fsdevCommitDevice(SAVE_DEV);
+    if (R_SUCCEEDED(rc)) return SS_OK;
+    say(ui, "  could not commit the save (0x%X)", (unsigned)rc);
+    return SS_ERR_IO;
+}
+
 /*
  * Runs inside ss_sync_title after a pull was applied to the work dir and
  * BEFORE the sync state is recorded. Writes only what differs into the save
- * archive, then commits. If anything fails we return an error WITHOUT
- * committing (the archive rolls back on unmount) and the engine keeps the
- * pull pending, so the next run redoes it instead of pushing stale data.
+ * archive. If anything fails, what wasn't committed rolls back on unmount and
+ * the engine keeps the pull pending, so the next run finishes it instead of
+ * pushing a half-written or stale save.
  */
 static int write_back(void *user, const char *work) {
     run_ctx *ctx = (run_ctx *)user;
     ss_manifest W, S, writes, deletes;
+    uint64_t unsaved = 0;
     size_t i;
     int rc;
 
@@ -218,15 +231,7 @@ static int write_back(void *user, const char *work) {
     if ((rc = ss_scan_dir(SAVE_ROOT, &S)) != SS_OK) { ss_manifest_free(&W); return rc; }
     ss_manifest_diff(&S, &W, &writes, &deletes);
 
-    for (i = 0; rc == SS_OK && i < writes.n; i++) {
-        char src[1024], dst[1024];
-        if (snprintf(src, sizeof src, "%s/%s", work, writes.e[i].path) >= (int)sizeof src ||
-            snprintf(dst, sizeof dst, SAVE_ROOT "%s", writes.e[i].path) >= (int)sizeof dst) {
-            rc = SS_ERR_ARG; /* never write to a truncated path */
-            break;
-        }
-        if ((rc = mkparent(dst)) == SS_OK) rc = ss_copy_file(src, dst);
-    }
+    /* deletions first: they free room for what comes next */
     for (i = 0; rc == SS_OK && i < deletes.n; i++) {
         char dst[1024];
         if (snprintf(dst, sizeof dst, SAVE_ROOT "%s", deletes.e[i].path) >= (int)sizeof dst) {
@@ -235,7 +240,25 @@ static int write_back(void *user, const char *work) {
         }
         unlink(dst);
     }
-    if (rc == SS_OK && R_FAILED(fsdevCommitDevice(SAVE_DEV))) rc = SS_ERR_IO;
+    if (rc == SS_OK && deletes.n) rc = commit_save(ctx->ui);
+
+    for (i = 0; rc == SS_OK && i < writes.n; i++) {
+        char src[1024], dst[1024];
+        if (snprintf(src, sizeof src, "%s/%s", work, writes.e[i].path) >= (int)sizeof src ||
+            snprintf(dst, sizeof dst, SAVE_ROOT "%s", writes.e[i].path) >= (int)sizeof dst) {
+            rc = SS_ERR_ARG; /* never write to a truncated path */
+            break;
+        }
+        if (unsaved && unsaved + writes.e[i].size > SAVE_BATCH) {
+            if ((rc = commit_save(ctx->ui)) != SS_OK) break;
+            unsaved = 0;
+        }
+        errno = 0;
+        if ((rc = mkparent(dst)) == SS_OK) rc = ss_copy_file(src, dst);
+        if (rc != SS_OK) say(ctx->ui, "  could not write %s (errno %d)", writes.e[i].path, errno);
+        unsaved += writes.e[i].size;
+    }
+    if (rc == SS_OK && unsaved) rc = commit_save(ctx->ui);
     if (rc == SS_OK)
         say(ctx->ui, "  wrote %u file(s), removed %u", (unsigned)writes.n, (unsigned)deletes.n);
     ss_manifest_free(&W); ss_manifest_free(&S);
