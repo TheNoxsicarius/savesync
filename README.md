@@ -100,3 +100,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md); releases are described in [RELEASING.md]
 SaveSync's source is [MIT](LICENSE). Release binaries include third-party libraries, and the Switch 1 overlay is
 distributed under the GPL: see [THIRD_PARTY.md](THIRD_PARTY.md). SaveSync is an independent homebrew project, not
 affiliated with or endorsed by Nintendo. Use it at your own risk and keep backups.
+
+## Windows hub manager
+
+An optional PySide6 desktop manager for the Python hub is available in
+[`windows_app/`](windows_app/README.md). It starts/stops the existing hub,
+shows its logs, checks the titles endpoint, and lists synchronized titles.
+It is additive; the existing command-line and Docker workflows are unchanged.
