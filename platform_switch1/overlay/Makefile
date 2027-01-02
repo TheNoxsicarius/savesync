@@ -16,7 +16,7 @@ include $(TOPDIR)/lib/libultrahand/ultrahand_rules.mk
 
 APP_TITLE   := SaveSync
 APP_AUTHOR  := TheNoxsicarius
-APP_VERSION := 0.1.0
+APP_VERSION := 0.2.0
 TARGET      := savesync
 BUILD       := build
 SOURCES     := source

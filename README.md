@@ -1,52 +1,34 @@
 # SaveSync
 
-Keep your Nintendo Switch save files in sync between your own consoles.
+Keep your game saves in sync between your own Nintendo Switch consoles, a Linux PC and Android.
 
-Run a small **hub** on a PC, NAS or Docker host. Each console (running homebrew) uploads a game's save when you
-finish playing and downloads newer saves that your other consoles uploaded. Nothing is overwritten silently:
-downloads are hash-verified, replaced saves are backed up first, and when two consoles changed the same save
-you decide which one wins.
-
-> **Early software: read the [status](#status) table.** Part of it has run on real hardware; part of it has only
-> been tested on a PC. Always keep your own backups of saves you care about (for example with Checkpoint or JKSV).
+Run a small **hub** on a PC, NAS or Docker host. Each device uploads a game's save when you finish playing and
+downloads newer saves that your other devices uploaded. Downloads are hash-verified, replaced saves are backed up
+first, and when two devices changed the same save, you decide which one wins.
 
 ```
- Switch (app, or background module) --+
- Switch 2 (app)                      --+-- HTTP -->  Hub  (your PC / NAS / Docker)
- more consoles ...                   --+              saves/<title>_<profile>/   real files you can edit
-                                                      .store/                    version history
+ Switch 1 (app, background module, Ultrahand overlay) --+
+ Switch 2 (app, background plugin, Ultrahand package) --+-- HTTP -->  Hub (your PC / NAS / Docker)
+ Linux: Eden, selected Steam games --------------------+              saves/<title>_<profile>/   real files
+ Android: Eden, Peanuts Native ------------------------+              .store/                    version history
 ```
 
-## Features
-- **Menus on the console** for everything: hub address, token, this console's name, which profiles and games sync,
-  conflict handling, background timing. Uses the Nintendo on-screen keyboard. Buttons are named the Nintendo way
-  ((A) confirm, (B) back, (+) save, ...). No config file to hand-edit.
-- **Automatic discovery**: finds the saves on the console itself; no list of title IDs to maintain.
-- **Background module** (Switch 1, Atmosphere): syncs a game a few seconds after you close it, and checks the hub every
-  few minutes for saves uploaded by other consoles.
-- **Saves stored as real files on the hub** (`saves/<title id>_<profile>/...`). Edit a file there and your consoles
-  pick it up as a new version. Every older version stays recoverable.
-- **Safety first**: hash-verified downloads, all-or-nothing writes to the save, local backups before any overwrite,
-  conflicts are never auto-resolved in the background, an empty save never overwrites a real one.
-- Works across profiles with different names on different consoles (shared names).
+## Supported platforms
 
-## Status
+Each of these has been used on real hardware by the author. That is one person's setup, not broad
+compatibility testing, so **keep your own backups**.
 
-| Part | State |
-|---|---|
-| Hub (`hub/`) | 34 automated tests, including against the real client. Used with a real console. |
-| Sync engine (`core/`) | 140 checks, also under AddressSanitizer/UBSan. A simulated 3-console setup covers conflicts, races, corrupted downloads, crashes mid-write, rollbacks. |
-| Switch 1 app (`platform_switch1/`) | An earlier version of the app (config-file only, no menus) **ran on a real Switch 1 and synced 5 games**. The menus and settings screens were added afterwards and are tested on a PC only (against a stand-in for libnx). |
-| Switch 1 background module (`platform_switch1/sysmodule/`) | Decision logic is unit-tested (57 checks). **Never run on a console.** The permissions file and several libnx calls are unverified. |
-| Switch 2 app (`platform_switch2/`) | Same source as the Switch 1 app, built against libounce. **Built and used for manual sync on a Switch 2**, including a Hades II save shared with a Switch 1. |
-| Switch 2 background plugin (`platform_switch2/plugin/`) | Written, with an Ultrahand package. **Not yet run on a console.** |
-| Eden on Linux (`platform_linux/`) | Automated tests with a real hub and a simulated Eden folder. **Tested by hand with Eden on a Linux PC, syncing with a Switch.** |
-
-If you try it on hardware, please open a *Hardware report* issue, whether it works or not.
+| Platform | What you get | Guide |
+|---|---|---|
+| Hub | Save storage with version history (Python or Docker) | [hub](hub/README.md) |
+| Switch 1 (Atmosphère) | App, background module, Ultrahand overlay | [app](platform_switch1/README.md), [module](platform_switch1/sysmodule/README.md), [overlay](platform_switch1/overlay/README.md) |
+| Switch 2 (kaiHEN) | App, background plugin, Ultrahand package | [Switch 2](platform_switch2/README.md) |
+| Linux | Eden emulator, and Nine Sols and Hades II on Steam | [Linux](platform_linux/README.md) |
+| Android | Eden and Peanuts Native | [Android](android/README.md) |
 
 ## Quick start
 
-**1. Run the hub** on a computer that's on whenever you want to sync (details in [hub/README.md](hub/README.md)):
+**1. Run the hub** on a computer that is on whenever you want to sync ([details](hub/README.md)):
 
 ```bash
 cd hub
@@ -56,65 +38,65 @@ docker compose up -d
 # no Docker?  SAVESYNC_TOKEN=your-token python3 hub.py --root ./hub-data
 ```
 
-**2. Put the app on each console.** Build it ([below](#building)) or take it from the Releases page, and copy
-`savesync.nro` to `/switch/savesync/savesync.nro` on the SD card.
+**2. Install on each device** from the Releases page (or [build it](#building)):
 
-**3. Open SaveSync on the console** > **Settings**: enter the hub's address, the token, and a name for this console
-(unique per console), then **Test connection** and **(+) Save**. Back on the home menu choose **Sync now**.
+| Download | Install |
+|---|---|
+| `SaveSync-Switch1-*.zip` | Extract to the SD card root, merging folders, then reboot |
+| `SaveSync-Switch2-*.zip` | Extract to the SD card root, then restart and start kaiHEN |
+| `SaveSync-Linux-x86_64-*.tar.gz` | Follow the [Linux guide](platform_linux/README.md) |
+| `SaveSync-Android-*.apk` | Follow the [Android guide](android/README.md) |
 
-**4. Repeat on your other consoles** with the same hub and token and a different console name. Close a game before
-syncing it: a running game keeps its save locked.
+**3. Set up each device** with the same hub address and token, and a **different device name**. On a console, open
+SaveSync, go to **Settings**, choose **Test connection**, then **(+) Save**.
 
-**5. (Optional, Switch 1)** install the [background module](platform_switch1/sysmodule/README.md) to sync automatically.
+**4. Sync once by hand** (**Sync now**) and resolve any first-time conflicts before relying on background sync.
+
+## How syncing behaves
+- A save is matched by **title ID and profile name**. Use the same shared name everywhere.
+- Conflicts are never resolved in the background. Open the app (or run `sync` on Linux) to choose.
+- A device normally needs a save slot before it can receive one: start each game there once.
+- Close games fully before syncing. The background parts wait while a game is running.
+- Switch 1 and Switch 2 share a save only when the title ID matches, and whether a game accepts the other
+  version's save depends on the game. Test one game at a time.
+
+## Known limits
+- **The hub speaks plain HTTP.** Keep it on your home network or a VPN; do not expose it to the internet.
+- Launching a game in the middle of a background pass is the riskiest moment. On Switch 2 an earlier build
+  crashed Switch 2 games at launch (error 2011-0102, out of session memory). Current builds hold far fewer sessions;
+  if you see it again, turn the plugin off and report it.
+- Large saves are re-read and re-hashed on every sync.
+- Steam support depends on the game using the same save format on PC and Switch. Converting formats is not supported.
+
+## Building
+
+```bash
+make -C platform_switch1                     # Switch 1 app       (devkitPro switch-dev)
+make -C platform_switch1/sysmodule stage     # Switch 1 module
+make -C platform_switch1/overlay             # Switch 1 overlay   (see its README first)
+make -C platform_switch2                     # Switch 2 app       (ounce-devkit)
+make -C platform_switch2/plugin stage        # Switch 2 plugin    (see the Switch 2 guide)
+make -C platform_linux                       # Linux clients      (gcc)
+gradle -p android :app:assembleDebug         # Android            (JDK 17, Android SDK/NDK)
+```
+
+Everything that doesn't need a console is tested by `./run_all_tests.sh` (needs `gcc` and `python3`).
 
 ## Repository layout
 
 | Folder | What it is |
 |---|---|
-| [`hub/`](hub/README.md) | The server (Python 3, standard library only) + Dockerfile |
-| [`core/`](core/README.md) | The sync engine, portable C: manifests, conflict decisions, HTTP client, and the tests |
-| [`platform_switch1/`](platform_switch1/README.md) | Switch 1: the interactive app, shared logic, menus (`ui/`), background module (`sysmodule/`) |
-| [`platform_switch2/`](platform_switch2/README.md) | Switch 2 / kaiHEN build of the same app |
-| [`platform_linux/`](platform_linux/README.md) | Sync client for the Eden emulator on Linux, and for selected Steam games |
-| `tools/` | `publish.sh`, `preview_ui.sh` (see every menu screen without a console), Makefile wiring check |
-
-## Building
-
-You need [devkitPro](https://devkitpro.org/) with `switch-dev` (Switch 1), or the Switch 2 devkit
-([ounce-devkit](https://github.com/ouncebrew/ounce-devkit)) for Switch 2. Docker works too:
-
-```bash
-make -C platform_switch1                       # -> platform_switch1/savesync.nro
-make -C platform_switch1/sysmodule stage       # -> platform_switch1/sysmodule/dist/atmosphere/...
-# docker run --rm -v "$PWD":/work -w /work devkitpro/devkita64 make -C platform_switch1
-```
-
-Everything that doesn't need a console can be tested with `./run_all_tests.sh` (needs `gcc` and `python3`).
-`tools/preview_ui.sh` prints every menu screen as it appears on the console.
-
-## Good to know
-- **A newer save from another console can't be applied at launch.** A running game holds its save open, so the
-  background module checks the hub every few minutes (default 5) while no game is running. Play the same game on two consoles
-  back to back before the second has checked and you get a conflict prompt, not a silent overwrite.
-- **A console can only receive a save for a game that already has a save slot there.** Start the game once (until it
-  creates its save) first.
-- **Switch 1 saves on a Switch 2 (and vice versa)** share a hub key only if the title ID is the same; whether the game accepts
-  the other generation's save is up to the game. Back up and test one game first.
-- **The hub speaks plain HTTP.** Anyone who can reach its port can read the token. Keep it on your home network or a VPN.
-- **The text console can't draw button icons** (so you see `(A)`), and non-English characters in game names show as `?`.
-  Syncing is unaffected.
-- Rolling a save back can upset games with online features. Use the Games screen to leave those out.
-
-## Roadmap
-- Switch 2 background plugin (kaiHEN): first run on hardware.
-- TLS for the console-to-hub connection (the transport is a four-function interface, so a libcurl/mbedtls version drops in).
-- Cache file hashes so large saves aren't re-read on every sync.
-- Create a game's save slot on a console that doesn't have one yet.
+| `hub/` | The server (Python 3, standard library only) and Dockerfile |
+| `core/` | The sync engine in portable C ([details](core/README.md)) |
+| `platform_switch1/` | Console app and menus, shared logic, module, overlay |
+| `platform_switch2/` | Switch 2 build and plugin |
+| `platform_linux/` | Eden and Steam clients |
+| `android/` | Android app |
 
 ## Contributing
-See [CONTRIBUTING.md](CONTRIBUTING.md). Hardware reports are the most valuable contribution right now.
+See [CONTRIBUTING.md](CONTRIBUTING.md); releases are described in [RELEASING.md](RELEASING.md).
 
-## License and disclaimer
-[MIT](LICENSE). SaveSync is an independent homebrew project. It is not affiliated with or endorsed by Nintendo.
-"Nintendo Switch" and button names are used only to describe the hardware. It copies save data between consoles you own;
-use it at your own risk and keep backups.
+## Licence and disclaimer
+SaveSync's source is [MIT](LICENSE). Release binaries include third-party libraries, and the Switch 1 overlay is
+distributed under the GPL: see [THIRD_PARTY.md](THIRD_PARTY.md). SaveSync is an independent homebrew project, not
+affiliated with or endorsed by Nintendo. Use it at your own risk and keep backups.

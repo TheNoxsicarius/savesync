@@ -1,8 +1,10 @@
 # SaveSync for Android (Eden, Peanuts Native)
 
-Untested on a device. Back up your saves first.
+Used on a real device by the author. Back up your saves first.
 
-Build: run the `android` GitHub workflow (or `gradle -p android :app:assembleDebug`) and install the APK.
+Install the APK from the Releases page, or build it (the `android` GitHub workflow, or
+`gradle -p android :app:assembleDebug`). The APK is debug-signed with a different key each build, so uninstall the
+old version before updating; this removes its settings and backups.
 
 1. Start each game once in Eden, then close Eden.
 2. Enter the hub details. "Shared name" must match the name your other devices use.

@@ -72,29 +72,9 @@ Backups of overwritten saves: `/switch/savesync/state/<key>/backups/` (newest 3 
 - The working copy of each save on the SD card is deleted after every title, so no plaintext mirror of your saves stays behind (only the rolling backups of saves that were overwritten).
 - `exclude=`/`title=` and `user=` limit what is touched.
 
-## What was tested, and what was NOT
-Tested on a PC (`bash test/host_test.sh`): the full app logic (`shared/app.c`) against the real hub and
-core, with a **stub standing in for libnx** that fakes accounts and a journaled save archive. It covers
-push, pull, differing nicknames mapped to one alias, conflict skip/take-hub/keep-mine, failed commit and
-rollback, a 32-character nickname with no NUL, unmapped profiles, and bad config.
-
-**Not tested: anything on a real Switch, and the real libnx build.** `main.c` and `app.c` were written
-against libnx from memory and only syntax-checked against my stub, which means a mismatch with the real
-headers would show up as compile errors. Likeliest places to look if `make` complains:
-- `fsOpenSaveDataFileSystem` / `FsSaveDataAttribute` field names (`fs.h`)
-- NEW: `fsOpenSaveDataInfoReader` / `fsSaveDataInfoReaderRead` / `FsSaveDataInfo` (`.save_data_type`, `.uid`,
-  `.application_id`), and `nsGetApplicationControlData` / `NsApplicationControlData.nacp.lang[i].name` (`ns.h`, `nacp.h`)
-- `accountGetProfile` / `accountProfileGet` / `AccountProfileBase.nickname` (`account.h`)
-- the `Nifm*` and `Pad*` names in `main.c`
-- `SO_RCVTIMEO` / `getaddrinfo` availability in the socket layer (`../core/src/transport_http.c`)
-
-Assumptions to verify on hardware:
-- An uncommitted write to a save archive is discarded on unmount (this is how journaled saves behave;
-  the stub emulates it). If your testing shows otherwise, the failed-commit safety story needs rework.
-- "No save for this profile" is reported when opening fails with `0x7D402` (low 22 bits; Atmosphere adds
-  extra high bits, e.g. `0x8207D402`). Hardware report: titles the user doesn't own returned exactly this,
-  which fits "target not found". Any other open failure is reported as "game still running?".
-- `rename()` inside a save archive works (the core writes via temp file + rename).
+## Testing
+The app has been used on a real Switch 1. On a PC, `bash test/host_test.sh` runs its sync logic against the real hub
+with a stand-in for libnx, covering conflicts, failed commits and profile mapping.
 
 ## Known limits
 - Each run re-reads and re-hashes every save it finds. With many games or big saves this will be slow;

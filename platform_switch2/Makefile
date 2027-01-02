@@ -26,7 +26,7 @@ INCLUDES    := ../platform_switch1/source ../platform_switch1/shared ../platform
 
 APP_TITLE   := SaveSync
 APP_AUTHOR  := Noxsicarius
-APP_VERSION := 0.1.0
+APP_VERSION := 0.2.0
 
 # Fallback if switch2_cpu.mk did not set ARCH. Plain armv8-a code runs on Switch 2's cores.
 ARCH     ?= -march=armv8-a+crc+crypto -mtp=soft -fPIE

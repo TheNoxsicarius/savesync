@@ -1,6 +1,5 @@
 name: build
-# Builds the console programs with devkitPro. These builds have not been run in CI before:
-# if a step fails, read the log (it is usually a libnx function name) and open an issue.
+# Builds the console programs with devkitPro.
 on:
   push:
   pull_request:
@@ -16,7 +15,6 @@ jobs:
         run: make -C platform_switch1
       - name: Build the background module
         run: make -C platform_switch1/sysmodule stage
-        continue-on-error: true   # never run on hardware yet; keep the app build green regardless
       - name: Build the Ultrahand overlay
         run: |
           git clone --depth 1 --branch v2.7.2 https://github.com/ppkantorski/libultrahand platform_switch1/overlay/lib/libultrahand
@@ -30,7 +28,7 @@ jobs:
             platform_switch1/sysmodule/dist
           if-no-files-found: warn
 
-  switch2-plugin:
+  switch2:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container: devkitpro/devkita64:latest
@@ -44,9 +42,13 @@ jobs:
           make -C /tmp/libounce install
           git clone --depth 1 --branch 1.0.0 https://github.com/ouncebrew/kaihen /tmp/kaihen
           make -C /tmp/kaihen/libkaihen install
+      - name: Build the Switch 2 app
+        run: make -C platform_switch2
       - name: Build the plugin
         run: make -C platform_switch2/plugin stage
       - uses: actions/upload-artifact@v4
         with:
-          name: savesync-switch2-plugin
-          path: platform_switch2/plugin/dist/
+          name: switch2
+          path: |
+            platform_switch2/savesync.nro
+            platform_switch2/plugin/dist

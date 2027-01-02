@@ -3,7 +3,7 @@
 Controls the background module: status, **Sync Now**, on/off, start at boot and the last log lines.
 Conflicts are still resolved in the SaveSync app.
 
-**Status: not yet run on a console.**
+Used on a real Switch 1. Release zips already contain it; the steps below are for building it yourself.
 
 ```bash
 sudo dkp-pacman -S switch-curl switch-zlib switch-minizip
